@@ -5736,6 +5736,7 @@ function e1() {
   steel = M(8487297),
   rubber = M(1052688),
   seatM = M(4008750),
+  soft0 = M(2171169),
   lamp = new Fe({ color: 16774344 }),
   red = new Fe({ color: 13378082 }),
   amber = new Fe({ color: 16750632 }),
@@ -5745,7 +5746,8 @@ function e1() {
   cyl = (r, h, m, x, y, z, p = s, seg = 12) => put(new vt(new Ne(r, r, h, seg), m), x, y, z, p);
  // днище, пороги и боковины кузова
  box(1.6, .2, 4.3, dark, 0, .6, 0);
- box(1.96, .4, 2.85, body, 0, .93, -.52), box(1.8, .1, 2.8, dark, 0, 1.17, -.52);
+ box(1.9, .08, 2.85, dark, 0, .69, -.52);
+ [-1, 1].forEach(x => (box(.06, .14, 2.85, body, x * .97, .76, -.52), box(.22, .3, 1.1, soft0, x * .86, .9, -1.4)));
  [-1, 1].forEach(x => {
   box(.14, .1, 1.7, dark, x * 1.01, .68, .0);
   box(.06, .55, .12, body, x * .99, 1.02, .93), box(.1, .55, .55, body, x * .97, 1.02, -2.02)
@@ -5753,7 +5755,7 @@ function e1() {
  // моторный отсек под капотом
  box(1.8, .1, 1.55, dark, 0, .5, 1.67);
  [-1, 1].forEach(x => box(.22, .46, 1.55, body, x * .89, .99, 1.67));
- box(1.8, .4, .1, dark, 0, 1, .93);
+ box(1.86, .72, .07, dark, 0, 1.06, .95);
  box(.8, .4, .7, steel, 0, .85, 1.5), box(.7, .1, .6, M(2894892), 0, 1.1, 1.5);
  [-.25, -.08, .09, .26].forEach(x => cyl(.05, .3, chrome, x, 1.07, 1.85, s, 6).rotation.x = Math.PI / 2);
  box(.32, .24, .2, dark, .6, .9, 1.15), box(.3, .2, .3, M(14277081), -.58, .92, 1.1);
@@ -5798,14 +5800,18 @@ function e1() {
   ivory = M(14209716),
   // цилиндр вдоль оси x: скруглённые кромки панели и сидений
   roll = (r, len, m, x, y, z, p = s) => (cyl(r, len, m, x, y, z, p, 10).rotation.z = Math.PI / 2);
+ // чтобы спинки не выглядели чёрными сзади, куда не достаёт свет
+ leather.emissive.setHex(1575433);
  // пол, коврики, тоннель
- box(1.8, .06, 2.7, dark, 0, 1.3, -.52), box(.26, .12, 1.5, plastic, 0, 1.37, -.1);
+ box(1.8, .04, 2.7, dark, 0, .75, -.52), box(.24, .2, 1.6, plastic, 0, .86, -.12);
  [-1, 1].forEach(x => {
-  box(.56, .012, .62, M(1381653), x * .48, 1.337, .25);
-  for (let k = 0; k < 5; k++) box(.48, .012, .025, plastic, x * .48, 1.346, .04 + k * .11)
+  box(.56, .012, .62, M(1381653), x * .48, .775, .25);
+  for (let k = 0; k < 5; k++) box(.48, .012, .025, plastic, x * .48, .784, .04 + k * .11)
  });
  // сиденья: подушка, спинка с боковыми валиками, вставки, подголовник
+ let seatFrom = s.children.length;
  let seat = (x, z, w) => {
+  box(w - .08, .24, .42, soft, x, 1.22, z);
   box(w, .1, .52, leather, x, 1.38, z), roll(.05, w, leather, x, 1.38, z + .27);
   box(w - .16, .02, .46, stitch, x, 1.44, z);
   box(w, .62, .1, leather, x, 1.72, z - .33), box(w - .2, .52, .02, stitch, x, 1.72, z - .27), roll(.055, w, leather, x, 2.02, z - .33);
@@ -5813,9 +5819,11 @@ function e1() {
   for (let k = 0; k < 3; k++) box(w - .22, .012, .012, leather, x, 1.56 + k * .15, z - .258)
  };
  [-.47, .47].forEach(x => {
-  seat(x, -.12, .56), [-.08, .08].forEach(k => cyl(.012, .1, chrome, x + k, 2.08, -.45, s, 6)), box(.3, .15, .1, leather, x, 2.17, -.45)
+  seat(x, -.12, .56), [-.08, .08].forEach(k => cyl(.012, .1, chrome, x + k, 2.08, -.45, s, 6)), box(.24, .13, .08, leather, x, 2.16, -.45)
  });
  seat(0, -1.02, 1.6);
+ s.children.slice(seatFrom).forEach(c => c.position.y -= .34);
+ let dashFrom = s.children.length;
  // передняя панель: мягкий верх, деревянная вставка, нижняя полка
  box(1.86, .06, .42, soft, 0, 1.475, .87), roll(.035, 1.86, soft, 0, 1.47, .665);
  box(1.82, .12, .2, plastic, 0, 1.39, .76), box(1.82, .035, .012, wood, 0, 1.425, .652), box(1.82, .012, .014, chrome, 0, 1.404, .65);
@@ -5858,6 +5866,17 @@ function e1() {
  box(.34, .2, .1, plastic, -.03, 1.36, .66), box(.28, .065, .02, soft, -.03, 1.395, .605), box(.1, .032, .01, new Fe({ color: 5228386 }), -.03, 1.398, .592);
  [-.14, .08].forEach(x => cyl(.018, .03, chrome, x, 1.395, .595, s, 10).rotation.x = Math.PI / 2);
  [-.11, -.03, .05].forEach(x => cyl(.022, .03, ivory, x, 1.32, .6, s, 8).rotation.x = Math.PI / 2);
+ s.children.slice(dashFrom).forEach(c => c.position.y -= .08);
+ box(.3, .4, .1, plastic, -.03, 1.02, .74);
+ // педали: сцепление, тормоз, газ
+ let pedals = [[.64, .1, .1], [.48, .1, .1], [.3, .07, .15]].map(([x, w, h]) => {
+  let g = new de;
+  g.position.set(x, 1.12, .9), s.add(g);
+  box(.022, .3, .022, steel, 0, -.13, -.04, g).rotation.x = .3;
+  box(w, h, .025, steel, 0, -.27, -.09, g).rotation.x = .45;
+  for (let k = -1; k < 2; k++) box(w - .015, .01, .008, rubber, 0, -.27 + k * .025, -.108 - k * .011, g);
+  return g
+ });
  // свет фар и плафон салона
  let hl = new Fp.SpotLight(16773320, 0, 70, .55, .6, 1.1),
   hlt = new de;
@@ -5868,12 +5887,12 @@ function e1() {
  put(domeM, 0, 2.22, -.3);
  // рычаги: коробка передач и ручник в кожаных чехлах
  let gs = new de;
- gs.position.set(0, 1.42, .34), s.add(gs), put(new vt(new Ne(.025, .07, .08, 8), leather), 0, .0, 0, gs), cyl(.011, .18, chrome, 0, .11, 0, gs, 8), put(new vt(new Le(.028, 10, 8), leather), 0, .21, 0, gs);
+ gs.position.set(0, .98, .3), s.add(gs), put(new vt(new Ne(.025, .07, .08, 8), leather), 0, .0, 0, gs), cyl(.012, .34, chrome, 0, .19, 0, gs, 8), put(new vt(new Le(.028, 10, 8), leather), 0, .38, 0, gs);
  let hbl = new de;
- hbl.position.set(.14, 1.44, .2), s.add(hbl), cyl(.016, .18, chrome, 0, .09, 0, hbl, 8), box(.04, .08, .05, soft, 0, .19, 0, hbl);
+ hbl.position.set(.13, .98, -.02), s.add(hbl), cyl(.016, .18, chrome, 0, .09, 0, hbl, 8), box(.04, .08, .05, soft, 0, .19, 0, hbl);
  // руль
  let wheel = new de;
- wheel.position.set(.45, 1.5, .5), wheel.rotation.order = "YXZ", wheel.rotation.set(-.47, Math.PI, 0), s.add(wheel);
+ wheel.position.set(.45, 1.38, .5), wheel.rotation.order = "YXZ", wheel.rotation.set(-.47, Math.PI, 0), s.add(wheel);
  let rim = new de;
  wheel.add(rim), rim.add(new vt(new Fp.TorusGeometry(.18, .022, 8, 28), leather));
  [0, Math.PI, -Math.PI / 2].forEach(a => {
@@ -5881,7 +5900,7 @@ function e1() {
   spoke.position.set(Math.cos(a) * .085, Math.sin(a) * .085, 0), spoke.rotation.z = a, rim.add(spoke)
  });
  put(new vt(new Ne(.055, .065, .035, 16), soft), 0, 0, .006, rim).rotation.x = Math.PI / 2, put(new vt(new Ne(.022, .022, .01, 12), chrome), 0, 0, .026, rim).rotation.x = Math.PI / 2;
- cyl(.03, .46, soft, .45, 1.39, .68, s, 8).rotation.x = -.64, cyl(.008, .16, soft, .58, 1.47, .6, s, 6).rotation.z = Math.PI / 2.3;
+ cyl(.03, .46, soft, .45, 1.27, .68, s, 8).rotation.x = -.64, cyl(.008, .16, soft, .58, 1.35, .6, s, 6).rotation.z = Math.PI / 2.3;
  // потолок, козырьки, плафон, зеркало с игральными кубиками и «ёлочкой»
  box(1.82, .02, 2.9, cloth, 0, 2.245, -.48);
  for (let z = -1.6; z < .7; z += .45) box(1.8, .006, .012, M(10525564), 0, 2.232, z);
@@ -5939,9 +5958,9 @@ function e1() {
  box(1.86, .72, .08, body, 0, -.99, -.04, trunk), box(1.86, .12, .08, body, 0, -.04, 0, trunk);
  [-1, 1].forEach(x => box(.14, .56, .08, body, x * .86, -.36, -.02, trunk));
  box(1.58, .56, .03, glass, 0, -.37, -.03, trunk), box(.3, .05, .06, chrome, 0, -.8, -.1, trunk), box(.34, .1, .02, chrome, .55, -.95, -.09, trunk);
- box(.5, .35, .25, M(5013060), -.6, 1.5, -1.55), box(.6, .45, .5, M(7027492), .3, 1.55, -1.6), box(.25, .3, .14, M(4937794), .75, 1.47, -1.8);
+ box(.5, .35, .25, M(5013060), -.6, .95, -1.55), box(.6, .45, .5, M(7027492), .3, 1.0, -1.6), box(.25, .3, .14, M(4937794), .75, .92, -1.8);
  let cone = new vt(new Gn(2.4, 11, 12, 1, !0), new Fe({ color: 16773320, transparent: !0, opacity: .1, depthWrite: !1, blending: Ha, side: xn }));
- return cone.rotation.x = -Math.PI / 2, put(cone, 0, 1, 7.7), s.userData = { cone, wheels, door: doors[0], doors, hood, trunk, wheelRot: rim, speedo, tacho, fan, gs, hbl, domeL, domeM, hl }, s
+ return cone.rotation.x = -Math.PI / 2, put(cone, 0, 1, 7.7), s.userData = { cone, wheels, door: doors[0], doors, hood, trunk, wheelRot: rim, pedals, speedo, tacho, fan, gs, hbl, domeL, domeM, hl }, s
 }
 var it = {
  x: ke.x,
@@ -9096,7 +9115,7 @@ function carAnim(e) {
   dl = N.mode === "car" || N.mode === "enter" && N.tr && N.tr.t > .3 || N.mode === "exit" && N.tr && N.tr.t < 1.5;
  u.domeL.intensity += ((dl ? 11 : 0) - u.domeL.intensity) * Math.min(1, e * 8), u.hl.intensity += (((N.mode === "car" && !it.lightsOff || N.mode === "cut") ? 55 : 0) - u.hl.intensity) * Math.min(1, e * 6), u.domeM.material.color.setHex(dl ? 16774344 : 2236962), u.gs.rotation.x = -.08 * (it.g || 0), u.gs.rotation.z = (it.g || 0) % 2 ? .12 : -.12, u.hbl.rotation.x = it.hb ? -.55 : 0,
  (N.mode === "car") !== Pd.ic && (Pd.ic = N.mode === "car", document.body.classList.toggle("incar", Pd.ic)),
- it.hd = (it.hd || 0) + ((it.hdT || 0) - (it.hd || 0)) * k, it.tr = (it.tr || 0) + ((it.trT || 0) - (it.tr || 0)) * k, u.hood.rotation.x = -1.05 * it.hd, u.trunk.rotation.x = 1.85 * it.tr, u.speedo.rotation.z = -2.36 + Math.min(Math.abs(it.v) * 3.6 / 120, 1) * 4.71, u.tacho.rotation.z = -2.36 + (N.mode === "car" ? .14 + (it.gasV || 0) * .3 + Math.min(Math.abs(it.v) / 40, .4) : 0) * 4.71, u.fan.rotation.z += (.5 + Math.abs(it.v) * .6) * e
+ it.hd = (it.hd || 0) + ((it.hdT || 0) - (it.hd || 0)) * k, it.tr = (it.tr || 0) + ((it.trT || 0) - (it.tr || 0)) * k, u.hood.rotation.x = -1.05 * it.hd, u.trunk.rotation.x = 1.85 * it.tr, u.speedo.rotation.z = -2.36 + Math.min(Math.abs(it.v) * 3.6 / 120, 1) * 4.71, u.tacho.rotation.z = -2.36 + (N.mode === "car" ? .14 + (it.gasV || 0) * .3 + Math.min(Math.abs(it.v) / 40, .4) : 0) * 4.71, u.pedals.forEach((g, i) => g.rotation.x += (-(i === 0 ? N.time - (it.shiftAt ?? -9) < .35 : i === 1 ? N.mode === "car" && held("back") : N.mode === "car" && it.gasV > .1) * .32 - g.rotation.x) * Math.min(1, e * 14)), u.fan.rotation.z += (.5 + Math.abs(it.v) * .6) * e
 }
 
 function carZone() {
@@ -9463,7 +9482,7 @@ function carShift(d) {
   Ce("Сначала остановись!", 1.5);
   return
  }
- it.g = ng, rs(180, .05, "square", .1, 120), Sx(.06, .15, 900)
+ it.g = ng, it.shiftAt = N.time, rs(180, .05, "square", .1, 120), Sx(.06, .15, 900)
 }
 
 function carHB() {
@@ -9667,10 +9686,10 @@ Dt("fs").addEventListener("click", () => {
 Promise.all([document.fonts.load('16px "PixBody"'), document.fonts.load('16px "PixHead"')]).then(() => DCR.forEach(f => f()));
 
 var SEATS = [
-  [.45, 1.85, -.15],
-  [-.45, 1.85, -.15],
-  [-.45, 1.8, -1.0],
-  [.45, 1.8, -1.0]
+  [.45, 1.7, -.17],
+  [-.45, 1.7, -.17],
+  [-.2, 1.76, -1.02],
+  [.2, 1.76, -1.02]
  ],
  SEATN = ["Водитель", "Пассажир", "Заднее сиденье слева", "Заднее сиденье справа"];
 
