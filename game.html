@@ -4517,6 +4517,7 @@ var ACTIONS = [
  ["build", "Стройка", ["KeyF", ""], "foot"],
  ["map", "Карта", ["KeyM", ""], "foot car"],
  ["save", "Быстрое сохранение", ["KeyK", ""], "foot car"],
+ ["mobile", "Телефон", ["KeyG", ""], "foot car"],
  ["handbrake", "Ручник", ["Space", ""], "car"],
  ["gearUp", "Передача выше", ["KeyR", ""], "car"],
  ["gearDown", "Передача ниже", ["KeyF", ""], "car"],
@@ -4992,10 +4993,15 @@ function roadProps(r, logEvery, holeEvery, puddleEvery) {
  }
 }
 
+function inVillage(x, z) {
+ let dx = x - Si.x, dz = z - Si.y, d = dx * Ae.x + dz * Ae.y, u = -dx * Ae.y + dz * Ae.x;
+ return Math.abs(d) < 106 && u > -74 && u < 126
+}
+
 function buildRoads() {
  let zb = RV.zc(RV.bx),
-  s0 = new J(Si.x - Ae.x * 24, Si.y - Ae.y * 24),
-  s1 = new J(Si.x + Ae.x * 26, Si.y + Ae.y * 26),
+  s0 = new J(Si.x - Ae.x * 98, Si.y - Ae.y * 98),
+  s1 = new J(Si.x + Ae.x * 100, Si.y + Ae.y * 100),
   B = new J(ke.x - AHD.x * 26, ke.y - AHD.y * 26),
   B2 = new J(ke.x - AHD.x * 12, ke.y - AHD.y * 12),
   wm = windCtrl(s1, B, [26, -34, 30, -28, 34, -22]),
@@ -5010,6 +5016,12 @@ function buildRoads() {
    z: ke.y
   }]);
  RDM = mkRoad(cm);
+ let streets = [];
+ let street = (d0, u0, d1, u1) => streets.push(mkRoad(Array.from({ length: 9 }, (_, i) => {
+  let d = d0 + (d1 - d0) * i / 8, u = u0 + (u1 - u0) * i / 8;
+  return { x: Si.x + Ae.x * d - Ae.y * u, z: Si.y + Ae.y * d + Ae.x * u }
+ })));
+ [-45, 55, 100].forEach(u => street(-95, u, 95, u)), [-55, 45].forEach(d => street(d, -62, d, 118));
  let H0 = new J(ke.x + 9, ke.y - 2),
   dH = new J().subVectors(HG, H0).normalize(),
   E = new J(HG.x - dH.x * 22, HG.y - dH.y * 22),
@@ -5064,6 +5076,7 @@ function buildRoads() {
  ].forEach(([r, w2, w1, le, he, pe], i) => {
   ribbon(r, w2, .035, sm, i * 3, 9), ribbon(r, w1, .05, mm, 1.7 + i, 6)
  });
+ streets.forEach((r, i) => (ribbon(r, 5, .03, sm, i, 9), ribbon(r, 3.4, .045, mm, i, 6)));
  let pm = padj(new xr({
    color: 1846832,
    specular: 8947882,
@@ -5191,7 +5204,7 @@ var TREES = [];
   }),
   items = [],
   tries = 0,
-  base = (x, z) => !(x > re.x0 - 9 && x < re.x1 + 12 && z > re.z0 - 8 && z < re.z1 + 20) && Math.hypot(x - Te.x, z - Te.z) >= Te.r + 5 && Math.hypot(x - Si.x, z - Si.y) >= 48 && Math.hypot(x - ke.x, z - ke.y) >= 14 && Math.hypot(x - HG.x, z - HG.y) >= 28 && Math.abs(x) < 742 && Math.abs(z) < 742 && Math.abs(z - RV.zc(x)) > RV.hw + 14 && !(x > -130 && x < 50 && z - RV.zc(x) > 20 && z - RV.zc(x) < 125);
+  base = (x, z) => !(x > re.x0 - 9 && x < re.x1 + 12 && z > re.z0 - 8 && z < re.z1 + 20) && Math.hypot(x - Te.x, z - Te.z) >= Te.r + 5 && !inVillage(x, z) && Math.hypot(x - ke.x, z - ke.y) >= 14 && Math.hypot(x - HG.x, z - HG.y) >= 28 && Math.abs(x) < 742 && Math.abs(z) < 742 && Math.abs(z - RV.zc(x)) > RV.hw + 14 && !(x > -130 && x < 50 && z - RV.zc(x) > 20 && z - RV.zc(x) < 125);
  for (; items.length < N0 && tries < 3e5;) {
   tries++;
   let x = (Ze() * 2 - 1) * 740,
@@ -5775,37 +5788,112 @@ function e1() {
   let a = new vt(new Fp.TorusGeometry(.6, .075, 5, 14, Math.PI), dark);
   a.rotation.y = Math.PI / 2, put(a, x, .53, z)
  });
- // салон: пол, сиденья, панель, руль, рычаги
- box(1.8, .06, 2.7, dark, 0, 1.3, -.52);
+ // ---------- салон ----------
+ let plastic = M(3158064),
+  soft = M(2171169),
+  wood = M(7027751),
+  cloth = M(12104854),
+  leather = M(4863270),
+  stitch = M(10120011),
+  ivory = M(14209716),
+  // цилиндр вдоль оси x: скруглённые кромки панели и сидений
+  roll = (r, len, m, x, y, z, p = s) => (cyl(r, len, m, x, y, z, p, 10).rotation.z = Math.PI / 2);
+ // пол, коврики, тоннель
+ box(1.8, .06, 2.7, dark, 0, 1.3, -.52), box(.26, .12, 1.5, plastic, 0, 1.37, -.1);
  [-1, 1].forEach(x => {
-  box(.5, .12, .55, seatM, x * .45, 1.36, -.12), box(.5, .7, .12, seatM, x * .45, 1.7, -.45), box(.28, .2, .1, seatM, x * .45, 2.1, -.45)
+  box(.56, .012, .62, M(1381653), x * .48, 1.337, .25);
+  for (let k = 0; k < 5; k++) box(.48, .012, .025, plastic, x * .48, 1.346, .04 + k * .11)
  });
- box(1.7, .12, .55, seatM, 0, 1.36, -1.0), box(1.7, .6, .1, seatM, 0, 1.68, -1.35);
- box(1.8, .15, .4, M(2236962), 0, 1.38, .8), box(.9, .12, .2, dark, .45, 1.56, .86), box(.24, .16, .7, M(2236962), -.05, 1.36, .3);
- let gs = new de;
- gs.position.set(0, 1.5, .3), s.add(gs), cyl(.02, .2, chrome, 0, .1, 0, gs, 6), box(.06, .06, .06, dark, 0, .21, 0, gs);
- let hbl = new de;
- hbl.position.set(.16, 1.4, .3), s.add(hbl), box(.03, .2, .03, chrome, 0, .1, 0, hbl), box(.045, .05, .07, dark, 0, .21, 0, hbl);
+ // сиденья: подушка, спинка с боковыми валиками, вставки, подголовник
+ let seat = (x, z, w) => {
+  box(w, .1, .52, leather, x, 1.38, z), roll(.05, w, leather, x, 1.38, z + .27);
+  box(w - .16, .02, .46, stitch, x, 1.44, z);
+  box(w, .62, .1, leather, x, 1.72, z - .33), box(w - .2, .52, .02, stitch, x, 1.72, z - .27), roll(.055, w, leather, x, 2.02, z - .33);
+  [-1, 1].forEach(k => (box(.07, .56, .13, leather, x + k * (w / 2 - .035), 1.71, z - .29), box(.07, .07, .5, leather, x + k * (w / 2 - .035), 1.45, z)));
+  for (let k = 0; k < 3; k++) box(w - .22, .012, .012, leather, x, 1.56 + k * .15, z - .258)
+ };
+ [-.47, .47].forEach(x => {
+  seat(x, -.12, .56), [-.08, .08].forEach(k => cyl(.012, .1, chrome, x + k, 2.08, -.45, s, 6)), box(.3, .15, .1, leather, x, 2.17, -.45)
+ });
+ seat(0, -1.02, 1.6);
+ // передняя панель: мягкий верх, деревянная вставка, нижняя полка
+ box(1.86, .06, .42, soft, 0, 1.475, .87), roll(.035, 1.86, soft, 0, 1.47, .665);
+ box(1.82, .12, .2, plastic, 0, 1.39, .76), box(1.82, .035, .012, wood, 0, 1.425, .652), box(1.82, .012, .014, chrome, 0, 1.404, .65);
+ box(1.82, .06, .14, soft, 0, 1.31, .8);
+ // воздуховоды
+ let vent = (x, y) => {
+  box(.19, .085, .03, soft, x, y, .645);
+  for (let k = 0; k < 4; k++) box(.17, .007, .012, chrome, x, y - .027 + k * .018, .628)
+ };
+ vent(.81, 1.45), vent(-.81, 1.45), vent(-.02, 1.455);
+ // бардачок
+ box(.46, .085, .02, soft, -.5, 1.385, .645), box(.1, .016, .02, chrome, -.5, 1.405, .632);
+ // щиток приборов под козырьком
+ box(.5, .14, .12, plastic, .45, 1.53, .8), box(.54, .03, .2, soft, .45, 1.615, .76), roll(.02, .54, soft, .45, 1.61, .665);
+ let dial = (x, r, label, marks) => {
+  let cv = document.createElement("canvas"),
+   tex = new dr(cv),
+   draw = () => {
+    cv.width = cv.height = 128;
+    let c = cv.getContext("2d");
+    c.fillStyle = "#14110d", c.fillRect(0, 0, 128, 128), c.strokeStyle = "#e8dfc4", c.fillStyle = "#e8dfc4", c.textAlign = "center", c.textBaseline = "middle";
+    marks.forEach((t, i) => {
+     let a = Math.PI * (.75 + 1.5 * i / (marks.length - 1));
+     c.lineWidth = 5, c.beginPath(), c.moveTo(64 + Math.cos(a) * 52, 64 + Math.sin(a) * 52), c.lineTo(64 + Math.cos(a) * 62, 64 + Math.sin(a) * 62), c.stroke();
+     c.font = '16px "PixBody",monospace', c.fillText(t, 64 + Math.cos(a) * 39, 64 + Math.sin(a) * 39)
+    }), c.font = '14px "PixBody",monospace', c.fillText(label, 64, 98), tex.needsUpdate = !0
+   };
+  draw(), DCR.push(draw), tex.colorSpace = un;
+  let face = new vt(new Fp.CircleGeometry(r, 24), new Fe({ map: tex }));
+  face.rotation.y = Math.PI, put(face, x, 1.535, .736);
+  put(new vt(new Fp.TorusGeometry(r, .006, 6, 24), chrome), x, 1.535, .735);
+  let needle = new de, hand = oe(.006, r * .8, .004, red);
+  hand.position.y = r * .34, needle.add(hand), put(needle, x, 1.535, .73), needle.rotation.z = -2.36;
+  return needle
+ };
+ let speedo = dial(.53, .062, "км/ч", ["0", "20", "40", "60", "80", "100", "120"]),
+  tacho = dial(.375, .062, "об/мин", ["0", "1", "2", "3", "4", "5", "6"]);
+ [[.67, 3000116], [.69, 14195200]].forEach(([x, col], i) => box(.014, .014, .01, new Fe({ color: col }), x, 1.5 + i * .03, .736));
+ // центральная консоль: магнитола, крутилки печки, пепельница
+ box(.34, .2, .1, plastic, -.03, 1.36, .66), box(.28, .065, .02, soft, -.03, 1.395, .605), box(.1, .032, .01, new Fe({ color: 5228386 }), -.03, 1.398, .592);
+ [-.14, .08].forEach(x => cyl(.018, .03, chrome, x, 1.395, .595, s, 10).rotation.x = Math.PI / 2);
+ [-.11, -.03, .05].forEach(x => cyl(.022, .03, ivory, x, 1.32, .6, s, 8).rotation.x = Math.PI / 2);
+ // свет фар и плафон салона
  let hl = new Fp.SpotLight(16773320, 0, 70, .55, .6, 1.1),
   hlt = new de;
  hlt.position.set(0, .2, 16), s.add(hlt), hl.position.set(0, 1.1, 2.2), hl.target = hlt, s.add(hl);
  let domeL = new es(16774344, 0, 7, 1.4);
  domeL.position.set(0, 2.1, -.3), s.add(domeL);
  let domeM = new vt(new Ci(.34, .04, .22), new Fe({ color: 2236962 }));
- put(domeM, 0, 2.24, -.3);
+ put(domeM, 0, 2.22, -.3);
+ // рычаги: коробка передач и ручник в кожаных чехлах
+ let gs = new de;
+ gs.position.set(0, 1.42, .34), s.add(gs), put(new vt(new Ne(.025, .07, .08, 8), leather), 0, .0, 0, gs), cyl(.011, .18, chrome, 0, .11, 0, gs, 8), put(new vt(new Le(.028, 10, 8), leather), 0, .21, 0, gs);
+ let hbl = new de;
+ hbl.position.set(.14, 1.44, .2), s.add(hbl), cyl(.016, .18, chrome, 0, .09, 0, hbl, 8), box(.04, .08, .05, soft, 0, .19, 0, hbl);
+ // руль
  let wheel = new de;
  wheel.position.set(.45, 1.5, .5), wheel.rotation.order = "YXZ", wheel.rotation.set(-.47, Math.PI, 0), s.add(wheel);
  let rim = new de;
- wheel.add(rim), rim.add(new vt(new Fp.TorusGeometry(.17, .025, 6, 16), M(1118481))), rim.add(oe(.3, .025, .025, M(1118481))), put(oe(.08, .08, .05, chrome), 0, 0, 0, rim);
- cyl(.03, .5, dark, .45, 1.36, .68, s, 6).rotation.x = -.64;
- let dial = new Fe({ color: 14143656 }),
-  cloth = M(10525572);
- box(1.8, .02, 2.9, cloth, 0, 2.23, -.48);
- [-1, 1].forEach(x => box(.4, .03, .22, dark, x * .45, 2.2, .66));
- box(.26, .07, .03, dark, 0, 2.1, .78);
- [.36, .54].forEach(x => cyl(.075, .02, dial, x, 1.54, .86).rotation.x = Math.PI / 2);
- box(.012, .06, .01, M(11544606), .36, 1.55, .84).rotation.z = .7, box(.012, .06, .01, M(11544606), .54, 1.55, .84).rotation.z = -.5;
- box(.34, .1, .03, chrome, -.45, 1.44, .59), box(.5, .2, .03, dark, -.5, 1.42, .6);
+ wheel.add(rim), rim.add(new vt(new Fp.TorusGeometry(.18, .022, 8, 28), leather));
+ [0, Math.PI, -Math.PI / 2].forEach(a => {
+  let spoke = oe(.17, .034, .016, soft);
+  spoke.position.set(Math.cos(a) * .085, Math.sin(a) * .085, 0), spoke.rotation.z = a, rim.add(spoke)
+ });
+ put(new vt(new Ne(.055, .065, .035, 16), soft), 0, 0, .006, rim).rotation.x = Math.PI / 2, put(new vt(new Ne(.022, .022, .01, 12), chrome), 0, 0, .026, rim).rotation.x = Math.PI / 2;
+ cyl(.03, .46, soft, .45, 1.39, .68, s, 8).rotation.x = -.64, cyl(.008, .16, soft, .58, 1.47, .6, s, 6).rotation.z = Math.PI / 2.3;
+ // потолок, козырьки, плафон, зеркало с игральными кубиками и «ёлочкой»
+ box(1.82, .02, 2.9, cloth, 0, 2.245, -.48);
+ for (let z = -1.6; z < .7; z += .45) box(1.8, .006, .012, M(10525564), 0, 2.232, z);
+ [-.45, .45].forEach(x => box(.46, .02, .17, cloth, x, 2.222, .66).rotation.x = .12);
+ box(.012, .08, .012, soft, 0, 2.19, .74), box(.26, .075, .03, soft, 0, 2.13, .74), box(.23, .055, .004, new Fe({ color: 7309965 }), 0, 2.13, .723);
+ box(.003, .11, .003, chrome, -.07, 2.04, .74), box(.055, .08, .006, M(3046706), -.07, 1.96, .74), box(.03, .03, .006, M(3046706), -.07, 2.01, .74);
+ [[.05, 2.0], [.09, 1.975]].forEach(([x, y]) => (box(.003, 2.1 - y, .003, chrome, x, (2.1 + y) / 2, .74), box(.035, .035, .035, ivory, x, y, .74).rotation.set(.5, .6, .3)));
+ // обивка стоек и боковин
+ [-1, 1].forEach(x => {
+  box(.03, .96, .06, cloth, x * .9, 1.855, .94).rotation.x = -.3, box(.03, .9, .1, cloth, x * .92, 1.82, -.55), box(.03, .9, .3, cloth, x * .9, 1.82, -1.93);
+  box(.05, .09, 2.9, cloth, x * .93, 2.2, -.48), box(.03, .03, .16, soft, x * .87, 2.15, -.2)
+ });
  // крыша, стойки, водостоки и багажник на крыше
  box(1.94, .08, 3, roofM, 0, 2.31, -.5);
  [-1, 1].forEach(x => {
@@ -5823,7 +5911,10 @@ function e1() {
   d.position.set(sx * 1.035, 1, hz), d.userData.sx = sx, s.add(d);
   box(.06, .55, len - .02, body, 0, 0, -len / 2, d), box(.04, .72, len - .12, glass, 0, .64, -len / 2, d), box(.06, .08, len, dark, 0, 1.02, -len / 2, d);
   box(.02, .08, len - .02, dark, sx * .04, -.04, -len / 2, d), box(.022, .025, len - .02, chrome, sx * .045, .0, -len / 2, d);
-  box(.06, .05, .2, chrome, sx * .04, .17, -len + .22, d), box(.03, .42, len - .12, M(3025188), -sx * .04, -.02, -len / 2, d);
+  box(.06, .05, .2, chrome, sx * .04, .17, -len + .22, d);
+  box(.03, .46, len - .12, plastic, -sx * .045, -.01, -len / 2, d), box(.012, .2, len - .3, leather, -sx * .066, .07, -len / 2, d), box(.014, .03, len - .12, wood, -sx * .066, .21, -len / 2, d);
+  box(.09, .05, len * .5, soft, -sx * .09, .08, -len * .58, d), box(.05, .09, len * .55, soft, -sx * .075, -.16, -len / 2, d);
+  box(.025, .025, .11, chrome, -sx * .068, .15, -len * .25, d), cyl(.014, .05, chrome, -sx * .08, .02, -len * .2, d, 8).rotation.z = Math.PI / 2;
   i < 2 && (box(.12, .04, .04, dark, sx * .09, .36, -.12, d), box(.07, .17, .22, dark, sx * .17, .42, -.12, d), box(.01, .13, .17, chrome, sx * .17, .42, -.235, d));
   doors.push(d)
  });
@@ -5850,7 +5941,7 @@ function e1() {
  box(1.58, .56, .03, glass, 0, -.37, -.03, trunk), box(.3, .05, .06, chrome, 0, -.8, -.1, trunk), box(.34, .1, .02, chrome, .55, -.95, -.09, trunk);
  box(.5, .35, .25, M(5013060), -.6, 1.5, -1.55), box(.6, .45, .5, M(7027492), .3, 1.55, -1.6), box(.25, .3, .14, M(4937794), .75, 1.47, -1.8);
  let cone = new vt(new Gn(2.4, 11, 12, 1, !0), new Fe({ color: 16773320, transparent: !0, opacity: .1, depthWrite: !1, blending: Ha, side: xn }));
- return cone.rotation.x = -Math.PI / 2, put(cone, 0, 1, 7.7), s.userData = { cone, wheels, door: doors[0], doors, hood, trunk, wheelRot: rim, fan, gs, hbl, domeL, domeM, hl }, s
+ return cone.rotation.x = -Math.PI / 2, put(cone, 0, 1, 7.7), s.userData = { cone, wheels, door: doors[0], doors, hood, trunk, wheelRot: rim, speedo, tacho, fan, gs, hbl, domeL, domeM, hl }, s
 }
 var it = {
  x: ke.x,
@@ -5918,7 +6009,7 @@ var Hx = new J,
 // Деревня Туманное: избы, четыре магазина с интерьером и жители.
 var VE = Math.atan2(pn.x, pn.y),
  vAt = (d, u) => new J(Si.x + Ae.x * d + pn.x * u, Si.y + Ae.y * d + pn.y * u);
-var VIL = { time: 0, smoke: [], animals: [] };
+var VIL = { time: 0, smoke: [], animals: [], plots: [] };
 var winMat = new Fe({ color: 3359829 }),
  glassMat = new Fe({ color: 11192020, transparent: !0, opacity: .16, depthWrite: !1, side: xn });
 
@@ -5934,13 +6025,13 @@ function planks(color) {
 }
 
 // Участок: группа с локальными осями (z — к дороге) и кирпичиками для неё.
-function plot(d, u) {
+function plot(d, u, face = u < 0 ? 1 : -1) {
  let g = new de,
   p = vAt(d, u),
-  th = u < 0 ? VE : VE + Math.PI,
+  th = face > 0 ? VE : VE + Math.PI,
   c = Math.cos(th),
   s = Math.sin(th);
- g.position.set(p.x, 0, p.y), g.rotation.y = th, ee.add(g);
+ g.position.set(p.x, 0, p.y), g.rotation.y = th, ee.add(g), VIL.plots.push(g);
  let put = (m, x, y, z) => (m.position.set(x, y, z), g.add(m), m),
   box = (w, h, dp, m, x, y, z) => put(oe(w, h, dp, m), x, y, z),
   cyl = (r0, r1, h, m, x, y, z, seg = 8) => put(new vt(new Ne(r0, r1, h, seg), m), x, y, z),
@@ -6004,7 +6095,7 @@ function picketFence(P, x0, z0, x1, z1, m) {
 
 // Изба: стены, крыша, крыльцо, окна, труба, двор.
 function izba(d, u, o) {
- let P = plot(d, u),
+ let P = plot(d, u, o.face),
   { w = 6, dp = 4.6 } = o,
   wall = planks(o.wall),
   trim = mat(o.trim, .12),
@@ -6062,7 +6153,7 @@ function signBoard(P, text, w, h, bg, fg, x, y, z) {
 
 // Коробка магазина 7×6 с дверным проёмом, витринами, прилавком и продавцом.
 function shopShell(d, u, o) {
- let P = plot(d, u),
+ let P = plot(d, u, o.face),
   wall = o.wall,
   inner = mat(o.inner, .3),
   H = 3.1;
@@ -6131,7 +6222,7 @@ function awning(P, a, b, y, z) {
 {
  let green = mat(3300932, .12),
   log = planks(9067600),
-  P = shopShell(-2, -9, { wall: log, inner: 12227446, floor: 8017464, frame: green, counter: log, shirt: 3103338, hair: 3811866, hat: !1 });
+  P = shopShell(-75, -9, { wall: log, inner: 12227446, floor: 8017464, frame: green, counter: log, shirt: 3103338, hair: 3811866, hat: !1 });
  P.box(7.4, .14, 6.4, log, 0, 3.15, 0), gable(P, 7.2, 6, 3.2, 1.8, green, log, !1, .55);
  signBoard(P, "РЫБОЛОВ • УДОЧКИ", 4.8, .68, "#3a2410", "#ffd45a", 0, 2.73, 3.15);
  // удочки на задней стене и в бочке у входа
@@ -6152,7 +6243,7 @@ function awning(P, a, b, y, z) {
  let brick = mat(14069340, .08),
   steel = mat(6184542, .1),
   orange = mat(15236898, .2),
-  P = shopShell(-12, 9, { wall: brick, inner: 14277081, floor: 8421504, frame: steel, counter: mat(10066329, .15), shirt: 15236898, hair: 3811866, hat: !0 });
+  P = shopShell(70, 64, { wall: brick, inner: 14277081, floor: 8421504, frame: steel, counter: mat(10066329, .15), shirt: 15236898, hair: 3811866, hat: !0 });
  parapet(P, mat(5530484), orange), P.box(7.4, .25, .1, orange, 0, 2.72, 3.14);
  // кирпичная кладка фасада
  for (let row = 0; row < 3; row++)
@@ -6178,7 +6269,7 @@ function awning(P, a, b, y, z) {
  let dark = planks(4864554),
   bone = mat(14931900, .2),
   iron = mat(2303013, .1),
-  P = shopShell(-13, -9, { wall: dark, inner: 9401186, floor: 5913378, frame: iron, counter: dark, shirt: 5059872, hair: 6710886, hat: !0 });
+  P = shopShell(-40, 109, { wall: dark, inner: 9401186, floor: 5913378, frame: iron, counter: dark, shirt: 5059872, hair: 6710886, hat: !0 });
  // каменный цоколь
  for (let i = 0; i < 14; i++) [-1, 1].forEach(k => P.box(.34, .3, .16, mat(i % 2 ? 7303023 : 8882055), k * (1.45 + (i % 7) * .34), .16 + Math.floor(i / 7) * .3, 3.12));
  P.box(7.4, .14, 6.4, dark, 0, 3.15, 0), gable(P, 7.2, 6, 3.2, 2.3, mat(2830890), dark, !0, .4);
@@ -6210,6 +6301,125 @@ izba(-23, -11, { wall: 8028284, trim: 15780935, roof: 7027492, door: 2912954, w:
 izba(6, 21, { wall: 11569754, trim: 15921895, roof: 3811866, door: 5913378, w: 6.6, fence: 12105912, smoke: !0 });
 izba(-12, 21, { wall: 7314838, trim: 13917004, roof: 6184542, door: 4861976, turned: !0 });
 
+// ---------- универсам ----------
+var MARKET;
+{
+ let P = plot(20, -60, 1),
+  brick = mat(14211288, .22),
+  green = mat(2392906, .25),
+  frame = mat(4474460),
+  white = mat(15856113, .42),
+  W = 16,
+  D = 10,
+  H = 3.8;
+ P.box(W, .08, D, mat(12566463, .35), 0, .04, 0);
+ for (let x = -7; x < 8; x += 2) for (let z = -4; z < 5; z += 2) P.box(1, .01, 1, mat(10197915, .35), x + ((z + 4) / 2 % 2), .09, z);
+ P.box(W + .2, H, .25, brick, 0, H / 2, -D / 2), P.box(.25, H, D, brick, -W / 2, H / 2, 0), P.box(.25, H, D, brick, W / 2, H / 2, 0);
+ P.box(W - .3, H - .2, .04, white, 0, H / 2, -D / 2 + .15), [-1, 1].forEach(k => P.box(.04, H - .2, D - .3, white, k * (W / 2 - .15), H / 2, 0));
+ P.box(W + .6, .2, D + .6, mat(5592405), 0, H + .1, 0), P.box(W - .2, .02, D - .2, white, 0, H - .01, 0);
+ // стеклянный фасад с широким входом
+ [-1, 1].forEach(k => {
+  P.box(6.5, .5, .25, brick, k * 4.75, .25, D / 2), P.box(6.5, 2.1, .02, glassMat, k * 4.75, 1.55, D / 2);
+  for (let i = 0; i <= 3; i++) P.box(.09, 2.2, .12, frame, k * (1.5 + i * 2.17), 1.55, D / 2);
+  P.box(6.5, .08, .12, frame, k * 4.75, 1.55, D / 2)
+ });
+ P.box(W + .2, 1.2, .3, brick, 0, 3.2, D / 2), P.box(W + .6, .22, .5, green, 0, 2.66, D / 2 + .1), P.box(W + .6, .2, .5, green, 0, 3.9, D / 2 + .05);
+ signBoard(P, "УНИВЕРСАМ", 7.6, 1.05, "#1d7a3a", "#ffffff", 0, 3.28, D / 2 + .18);
+ signBoard(P, "24 ЧАСА", 2, .5, "#c42b1c", "#ffffff", -6, 3.28, D / 2 + .18), signBoard(P, "ПРОДУКТЫ", 2.4, .5, "#e8a51e", "#1a1a1a", 6, 3.28, D / 2 + .18);
+ P.box(3.4, .1, 1.3, mat(7829367), 0, .05, D / 2 + .7);
+ // стеллажи с товаром: три ряда
+ let colors = [13917004, 15780935, 3170749, 4230234, 15238696, 9055413, 15527148],
+  n = 0;
+ [-4.6, 0, 4.6].forEach(x => {
+  [.35, .85, 1.35].forEach(y => {
+   P.box(1, .04, 4.6, frame, x, y, -1.1);
+   for (let z = -3.2; z < 1.1; z += .36, n++) [-.26, .26].forEach((k, j) => {
+    let tall = (n + j) % 3 === 0,
+     m = mat(colors[(n * 3 + j + Math.round(y * 4)) % colors.length], .22);
+    tall ? P.cyl(.09, .09, .34, m, x + k, y + .19, z) : P.box(.26, .18 + (n % 4) * .04, .27, m, x + k, y + .12 + (n % 4) * .02, z)
+   })
+  });
+  P.box(.06, 1.6, 4.6, frame, x, .82, -1.1), P.wall(x, -3.3, x, 1.1, .55)
+ });
+ // холодильники с напитками у задней стены
+ for (let i = 0; i < 7; i++) {
+  let x = -6.3 + i * 2.1;
+  P.box(1.9, 2.4, .5, white, x, 1.2, -4.6);
+  for (let r = 0; r < 4; r++) for (let k = 0; k < 6; k++) P.cyl(.07, .07, .34, mat(colors[(i + r + k) % colors.length], .3), x - .7 + k * .28, .5 + r * .52, -4.3, 7);
+  P.box(1.8, 2.2, .02, glassMat, x, 1.25, -4.18), P.box(.06, 2.3, .06, frame, x + .95, 1.2, -4.18)
+ }
+ P.wall(-7.6, -4.6, 7.6, -4.6, .45);
+ // две кассы с продавцами и корзины
+ [-1, 1].forEach((k, i) => {
+  P.box(2, .9, .7, green, k * 4.4, .45, 3), P.box(2.1, .06, .8, frame, k * 4.4, .93, 3), P.box(.36, .26, .3, mat(3355443), k * 5, 1.1, 3), P.box(1, .02, .5, mat(1118481), k * 4, .97, 3);
+  let man = Wp([13917004, 3170749][i], 3815994, [2169362, 8016432][i], !1);
+  man.position.set(k * 4.4, 0, 2.2), man.rotation.y = 0, P.g.add(man), P.wall(k * 3.5, 3, k * 5.3, 3, .42)
+ });
+ for (let i = 0; i < 4; i++) P.box(.5, .12, .36, mat(13917004, .2), 2, .3 + i * .13, 4.4);
+ // лампы дневного света
+ [-5, 0, 5].forEach(x => [-2, 2].forEach(z => P.box(1.8, .06, .25, new Fe({ color: 16777215 }), x, H - .06, z)));
+ P.wall(-W / 2, -D / 2, W / 2, -D / 2), P.wall(-W / 2, -D / 2, -W / 2, D / 2), P.wall(W / 2, -D / 2, W / 2, D / 2), P.wall(-7.9, D / 2, -1.7, D / 2), P.wall(1.7, D / 2, 7.9, D / 2);
+ MARKET = { x: P.g.position.x, z: P.g.position.z, c: Math.cos(P.th), s: Math.sin(P.th) };
+ bake(P.g)
+}
+
+function marketNear(px, pz) {
+ let dx = px - MARKET.x,
+  dz = pz - MARKET.z,
+  lx = dx * MARKET.c - dz * MARKET.s,
+  lz = dx * MARKET.s + dz * MARKET.c;
+ return Math.abs(lx) < 7.6 && lz > -4.6 && lz < 4.8
+}
+
+// [название, описание, цена, насколько убавляет голод, усталость, холод]
+var GOODS = [
+ ["Батон хлеба", "Немного утоляет голод.", 30, 15, 0, 0],
+ ["Колбаса", "Сытно.", 90, 30, 0, 0],
+ ["Пачка пельменей", "Наешься и согреешься.", 150, 55, 0, 15],
+ ["Шоколадка", "Чуть сытости и бодрости.", 60, 12, 8, 0],
+ ["Квас", "Освежает.", 40, 5, 10, 0],
+ ["Энергетик", "Прогоняет сон.", 80, 0, 30, 0],
+ ["Горячий чай", "Согревает.", 50, 0, 5, 40]
+];
+
+function marketMenu() {
+ Dt("shopT").textContent = "УНИВЕРСАМ";
+ return GOODS.map(([name, about, price], i) => `<div class="it"><div><b>${name}</b><br><small>${about}</small></div><button data-buy="${i}" ${at.money < price ? 'class="no"' : ""}>${price} Р</button></div>`).join("")
+}
+
+Dt("shopL").addEventListener("click", ev => {
+ let b = ev.target.closest("button[data-buy]");
+ if (!b) return;
+ ev.stopImmediatePropagation();
+ let [name, , price, food, rest, heat] = GOODS[+b.dataset.buy];
+ if (at.money < price) return void Ce("Не хватает денег", 2);
+ at.money -= price, N.hunger = Math.max(0, (N.hunger || 0) - food), N.tired = Math.max(0, N.tired - rest), N.cold = Math.max(0, (N.cold || 0) - heat);
+ On.coin(), Ce("Куплено: " + name, 2), cs(), e_(), mo()
+}, !0);
+
+// ---------- избы вдоль всех улиц ----------
+{
+ // [центр вдоль, поперёк, полуширина, полуглубина] — тут уже что-то стоит
+ let taken = [
+   [-3, 14, 4, 4], [15, 11, 4, 4], [-21, 11, 4, 4], [23, 11, 4, 4], [9, -12, 4, 4], [-23, -11, 4, 4], [6, 21, 4, 4], [-12, 21, 4, 4],
+   [6, 9, 4, 4], [-75, -9, 5, 4], [70, 64, 8, 4], [-40, 109, 5, 4], [20, -13, 6, 5], [20, -60, 9, 7], [3, -8, 3, 3], [17, 6, 2, 2]
+  ],
+  seed = 7,
+  rnd = n => (seed = seed * 16807 % 2147483647) % n,
+  pick = list => list[rnd(list.length)],
+  walls = [13208126, 6789046, 10988938, 9067600, 14264162, 8028284, 11569754, 7314838, 12096372, 10123378],
+  roofs = [6965808, 8994357, 4872810, 2830890, 4018234, 7027492, 3811866, 6184542],
+  trims = [15921895, 15921895, 2912954, 15780935, 4230234, 13917004],
+  doors = [4878746, 7031598, 8016432, 3300932, 2912954, 5913378];
+ // [линия участков, куда смотрят окна]
+ for (let [u, face] of [[-57, 1], [-33, -1], [-12, 1], [11, -1], [43, 1], [67, -1], [88, 1], [112, -1]])
+  for (let d = -90; d <= 92; d += 19) {
+   // переулки и занятые места оставляем свободными
+   if (Math.abs(d + 55) < 8 || Math.abs(d - 45) < 8 || taken.some(([td, tu, w, h]) => Math.abs(d - td) < w + 4.5 && Math.abs(u - tu) < h + 3.5)) continue;
+   izba(d, u, { face, wall: pick(walls), roof: pick(roofs), trim: pick(trims), door: pick(doors), w: pick([5.4, 6, 6.6]), rise: pick([1.5, 1.7, 2.1]), turned: !rnd(4), fence: pick([9136464, 12105912, 7031598]), smoke: !rnd(5) })
+  }
+}
+
 // ---------- улица ----------
 {
  // колодец, фонари, указатель
@@ -6228,8 +6438,16 @@ izba(-12, 21, { wall: 7314838, trim: 13917004, roof: 6184542, door: 4861976, tur
    bulb = new vt(new Le(.2, 8, 6), new Fe({ color: 16769184 }));
   post.position.set(p.x, 1.5, p.y), bulb.position.set(p.x, 3, p.y), ee.add(post, bulb), addCol(p.x, p.y, .15)
  });
+ for (let u of [-45, 0, 55, 100])
+  for (let d = -88; d <= 92; d += 30) {
+   if (!u && Math.abs(d) < 30) continue;
+   let p = vAt(d, u + 3.6),
+    post = oe(.12, 3, .12, mat(3811866)),
+    bulb = new vt(new Le(.2, 8, 6), new Fe({ color: 16769184 }));
+   post.position.set(p.x, 1.5, p.y), bulb.position.set(p.x, 3, p.y), ee.add(post, bulb), addCol(p.x, p.y, .15), VIL.plots.push(post, bulb)
+  }
  let name = Dc("ДЕРЕВНЯ ТУМАННОЕ", { w: 512, h: 128, size: 56, sw: 5, sh: 1.25, bg: "rgba(20,30,20,.8)", color: "#fff" }),
-  at0 = vAt(27, 0);
+  at0 = vAt(99, 0);
  name.position.set(at0.x, 4, at0.y), ee.add(name)
 }
 
@@ -6278,6 +6496,19 @@ var VILLAGERS = [
  ["Тётя Зина", 9055275, 5913378, 8016432, !1, ["Молочка не надо? Корова с утра в духе.", "Видела тебя у пруда. Опять с этой рыбой."], [[-3, 9.8], [-3, 3], [-15, 3], [-21, 2], [17, 3], [17, 4.6], [9, 3]]],
  ["Пацан Димон", 13917004, 3170749, 2169362, !1, ["Дядь, прокати на «Ниве»!", "А я вчера вот такого поймал! Почти."], [[9, -7.8], [9, -1], [-8, 0], [-16, 1], [0, -1.5], [18, 0], [25, -2]]]
 ];
+// остальные гуляют по кольцам из улиц и переулков: [улица, улица]
+[["Кассирша Люда", ["Пельмени завезли, бери.", "В универсаме теперь всё есть."], -45, 0],
+ ["Почтальон Гена", ["Тебе опять ничего.", "Деревня-то разрослась!"], 0, 55],
+ ["Бабка Шура", ["Чей будешь?", "Раньше тут одно поле было."], 55, 100],
+ ["Тракторист Саня", ["Соляры нет, стою.", "Видал универсам? Город, а не деревня."], -45, 55],
+ ["Рыбак Палыч", ["Клёв сегодня так себе.", "Крючки брал у Михалыча."], 0, 100],
+ ["Студентка Катя", ["Тут интернет не ловит.", "Я только на выходные."], -45, 100],
+ ["Дядя Боря", ["Закурить есть?", "Эх, погодка."], 0, 55],
+ ["Продавец Ашот", ["Арбузы, сладкие!", "Заходи, дорогой."], -45, 0]
+].forEach(([name, lines, a, b], i) => {
+ let d0 = -53.5 + (i % 2) * 2, d1 = 46.5 - (i % 3), shirts = [13917004, 3170749, 9136450, 4230234, 5059872, 15110824, 6965802, 15238696];
+ VILLAGERS.push([name, shirts[i], [3815994, 4861976, 2764346][i % 3], [2169362, 12303291, 6710886, 8016432][i % 4], i % 3 === 0, lines, [[d0, a + 1.5], [-5, a + 1.5], [d1, a + 1.5], [d1, b - 1.5], [-5, b - 1.5], [d0, b - 1.5]]])
+});
 for (let [name, shirt, pants, hair, hat, lines, route] of VILLAGERS) {
  let m = Wp(shirt, pants, hair, hat),
   path = route.map(([d, u]) => vAt(d, u)),
@@ -6326,7 +6557,9 @@ function stepTo(o, obj, tx, tz, speed, dt) {
 function villageLife(dt) {
  // окна загораются к вечеру
  winMat.color.setHex(3359829).lerp(Pc.setHex(16764525), on((Zp - .15) * 1.4, 0, 1));
- if (Math.hypot(N.px - Si.x, N.pz - Si.y) > 140) return;
+ // за туманом всё равно не видно
+ for (let g of VIL.plots) g.visible = Math.hypot(N.px - g.position.x, N.pz - g.position.z) < 100;
+ if (Math.hypot(N.px - Si.x, N.pz - Si.y) > 220) return;
  VIL.time += dt;
  for (let a of VIL.animals) {
   let p = a.g.position;
@@ -6350,7 +6583,9 @@ function villageLife(dt) {
     let q = new vt(new Le(.22, 6, 5), new Fe({ color: 12105912, transparent: !0, opacity: .3, depthWrite: !1 }));
     ee.add(q), s.puffs.push(q)
    }
+  let near = Math.hypot(N.px - s.x, N.pz - s.z) < 70;
   s.puffs.forEach((q, i) => {
+   q.visible = near;
    let k = (VIL.time * .14 + i / 6) % 1;
    q.position.set(s.x + k * k * 1.6, s.y + k * 3, s.z + Math.sin(k * 5 + i) * .25), q.scale.setScalar(.6 + k * 2), q.material.opacity = .34 * (1 - k)
   })
@@ -7887,7 +8122,7 @@ function e_() {
  let s = N.menu;
  if (!s) return;
  let t = "";
- Dt("shopM").textContent = `Р ${at.money}`, s === "gun" ? t = gunMenu() : s === "bag" ? t = bagMenu() : s === "craft" ? t = craftMenu() : s === "build" ? t = buildMenu() : s === "tobacco" ? t = tobMenu() : s === "rod" ? (Dt("shopT").textContent = "\u041C\u0410\u0413\u0410\u0417\u0418\u041D \u0423\u0414\u041E\u0427\u0415\u041A", Or.forEach((e, n) => {
+ Dt("shopM").textContent = `Р ${at.money}`, s === "gun" ? t = gunMenu() : s === "bag" ? t = bagMenu() : s === "craft" ? t = craftMenu() : s === "build" ? t = buildMenu() : s === "market" ? t = marketMenu() : s === "tobacco" ? t = tobMenu() : s === "rod" ? (Dt("shopT").textContent = "\u041C\u0410\u0413\u0410\u0417\u0418\u041D \u0423\u0414\u041E\u0427\u0415\u041A", Or.forEach((e, n) => {
   let i = at.rods[n],
    r = at.ri === n && i;
   n === 0 && !i || (t += `<div class="it"><div><b>${e.n}</b> <span class="pw">\u0441\u0438\u043B\u0430 ${e.p}</span><br><small>${e.d}</small></div>` + (r ? "<button disabled>\u0412 \u0440\u0443\u043A\u0430\u0445</button>" : i ? `<button data-a="eq" data-i="${n}">\u0412\u0437\u044F\u0442\u044C</button>` : `<button data-a="br" data-i="${n}" ${at.money<e.price?'class="no"':""}>${e.price} Р</button>`) + "</div>")
@@ -7968,6 +8203,10 @@ function p1() {
  if (!C.ft && (bt_ = nearButt(s, t))) return {
   label: "Потушить ногой",
   fn: () => stompButt(bt_)
+ };
+ if (MARKET && marketNear(s, t) && !npcNear()) return {
+  label: "Купить продукты",
+  fn: () => Xp("market")
  };
  if (TOB && tobNear(s, t)) return {
   label: "Купить сигареты",
@@ -8421,7 +8660,7 @@ function mapFrame() {
    c.fillStyle = "#000", c.fillRect(q[0] - 2, q[1] - 2, 5, 5), c.fillStyle = col, c.fillRect(q[0] - 1, q[1] - 1, 3, 3), c.font = '10px "PixBody"', c.fillStyle = "#000", c.fillText(t, q[0] + 5, q[1] + 4), c.fillStyle = "#fff", c.fillText(t, q[0] + 4, q[1] + 3)
   };
  if (c.imageSmoothingEnabled = !1, c.fillStyle = "#10160e", c.fillRect(0, 0, 384, 384), MAP.ready ? c.drawImage(MAP.base, 0, 0) : (c.fillStyle = "#e6e0c4", c.font = '12px "PixBody"', c.fillText("Рисуем карту… " + Math.round(MAP.row / MAP.n * 100) + "%", 120, 190)), MAP.ready) {
-  lab("Дом", (re.x0 + re.x1) / 2, (re.z0 + re.z1) / 2, "#ffd45a"), lab("Деревня", Si.x, Si.y, "#ff8a5a"), lab("Охота", HG.x, HG.y, "#ff5a5a"), lab("Пруд", Te.x, Te.z, "#8ad0ff"), it && it.x !== void 0 && lab("Авто", it.x, it.z, "#ffffff");
+  lab("Дом", (re.x0 + re.x1) / 2, (re.z0 + re.z1) / 2, "#ffd45a"), lab("Деревня", Si.x, Si.y, "#ff8a5a"), lab("Универсам", MARKET.x, MARKET.z, "#7aff8a"), lab("Охота", HG.x, HG.y, "#ff5a5a"), lab("Пруд", Te.x, Te.z, "#8ad0ff"), it && it.x !== void 0 && lab("Авто", it.x, it.z, "#ffffff");
   let q = P(N.px, N.pz),
    a = Math.atan2(-Math.cos(N.yaw), -Math.sin(N.yaw));
   c.save(), c.translate(q[0], q[1]), c.rotate(a), c.fillStyle = "#000", c.beginPath(), c.moveTo(8, 0), c.lineTo(-5, -5), c.lineTo(-5, 5), c.fill(), c.fillStyle = "#ff3030", c.beginPath(), c.moveTo(6, 0), c.lineTo(-3, -3), c.lineTo(-3, 3), c.fill(), c.restore()
@@ -8857,7 +9096,7 @@ function carAnim(e) {
   dl = N.mode === "car" || N.mode === "enter" && N.tr && N.tr.t > .3 || N.mode === "exit" && N.tr && N.tr.t < 1.5;
  u.domeL.intensity += ((dl ? 11 : 0) - u.domeL.intensity) * Math.min(1, e * 8), u.hl.intensity += (((N.mode === "car" && !it.lightsOff || N.mode === "cut") ? 55 : 0) - u.hl.intensity) * Math.min(1, e * 6), u.domeM.material.color.setHex(dl ? 16774344 : 2236962), u.gs.rotation.x = -.08 * (it.g || 0), u.gs.rotation.z = (it.g || 0) % 2 ? .12 : -.12, u.hbl.rotation.x = it.hb ? -.55 : 0,
  (N.mode === "car") !== Pd.ic && (Pd.ic = N.mode === "car", document.body.classList.toggle("incar", Pd.ic)),
- it.hd = (it.hd || 0) + ((it.hdT || 0) - (it.hd || 0)) * k, it.tr = (it.tr || 0) + ((it.trT || 0) - (it.tr || 0)) * k, u.hood.rotation.x = -1.05 * it.hd, u.trunk.rotation.x = 1.85 * it.tr, u.fan.rotation.z += (.5 + Math.abs(it.v) * .6) * e
+ it.hd = (it.hd || 0) + ((it.hdT || 0) - (it.hd || 0)) * k, it.tr = (it.tr || 0) + ((it.trT || 0) - (it.tr || 0)) * k, u.hood.rotation.x = -1.05 * it.hd, u.trunk.rotation.x = 1.85 * it.tr, u.speedo.rotation.z = -2.36 + Math.min(Math.abs(it.v) * 3.6 / 120, 1) * 4.71, u.tacho.rotation.z = -2.36 + (N.mode === "car" ? .14 + (it.gasV || 0) * .3 + Math.min(Math.abs(it.v) / 40, .4) : 0) * 4.71, u.fan.rotation.z += (.5 + Math.abs(it.v) * .6) * e
 }
 
 function carZone() {
@@ -10480,7 +10719,7 @@ var PAGES = {
   ["invy", "Инверсия по вертикали", "bool"]
  ]
 };
-var KEYGROUPS = [["Ходьба и действия", "forward back left right run interact bag build map save"], ["Машина", "handbrake gearUp gearDown lights seat"], ["Кровать и отдых", "poseBack poseLeft poseRight poseStomach sleep phone getUp"]];
+var KEYGROUPS = [["Ходьба и действия", "forward back left right run interact bag build map mobile save"], ["Машина", "handbrake gearUp gearDown lights seat"], ["Кровать и отдых", "poseBack poseLeft poseRight poseStomach sleep phone getUp"]];
 var TABS = [["gfx", "Графика"], ["snd", "Звук"], ["ctl", "Управление"]];
 
 var MENU = { open: !1, screen: "main", tab: "gfx", at: 0, capture: null, note: "" };
@@ -10664,6 +10903,11 @@ function onKey(s) {
  let c = s.code;
  if (c === "Escape") return s.preventDefault(), void(s.repeat || escKey());
  if (MENU.open) return;
+ // телефон на ходу и за рулём
+ if (isKey("mobile", s.code) && !s.repeat && !s.target.matches?.("input,textarea")) {
+  if (PHONE.open) return phoneClose();
+  if ((N.mode === "play" || N.mode === "car") && !MENU.open && !N.menu) return phoneOpen();
+ }
  if (PHONE.open) return phoneKey(s);
  Wn[c] = !0;
  if (N.mode === "rest") return s.preventDefault(), void(s.repeat || restKey(c));
@@ -10865,7 +11109,9 @@ function phGo(app, sub = null) {
 }
 
 function phoneOpen() {
- if (PHONE.open || !(REST.kind === "bed" || REST.kind === "chair")) return;
+ if (PHONE.open || !(REST.kind || N.mode === "play" || N.mode === "car")) return;
+ // чтобы не продолжать идти с зажатой клавишей
+ for (let k in Wn) Wn[k] = !1;
  PHONE.open = !0, phoneEl.classList.add("on"), document.body.classList.add("phoning");
  document.pointerLockElement && document.exitPointerLock();
  phDraw(), On.tick()
@@ -10874,7 +11120,7 @@ function phoneOpen() {
 function phoneClose() {
  if (!PHONE.open) return;
  phLeave(), PHONE.open = !1, phoneEl.classList.remove("on"), document.body.classList.remove("phoning");
- if (document.body.classList.contains("pc") && REST.kind) try {
+ if (document.body.classList.contains("pc") && (REST.kind || N.mode === "play" || N.mode === "car")) try {
   let r = document.documentElement.requestPointerLock();
   r && r.catch(() => {})
  } catch {}
@@ -11131,6 +11377,20 @@ setInterval(() => {
  v && (v.volume = phVolume(), document.hidden && v.pause())
 }, 1e3);
 
+// кнопка телефона на сенсорном экране; на компьютере — клавиша
+{
+ let b = document.createElement("button");
+ b.id = "phbtn", b.textContent = "📱", document.body.appendChild(b);
+ b.addEventListener("pointerdown", e => (e.preventDefault(), e.stopPropagation(), phoneOpen()));
+ let css = document.createElement("style");
+ css.textContent = "#phbtn{display:none;position:fixed;right:12px;top:64px;z-index:40;width:44px;height:44px;font-size:22px;background:#0008;border:2px solid #fff6;border-radius:8px}body.playing:not(.pc):not(.phoning):not(.resting) #phbtn{display:block}";
+ document.head.appendChild(css);
+ let hinted = !1,
+  timer = setInterval(() => {
+   !hinted && N.mode === "play" && document.body.classList.contains("pc") && (hinted = !0, clearInterval(timer), setTimeout(() => Ce(keyName("mobile") + " — достать телефон в любом месте", 5), 6e3))
+  }, 1e3)
+}
+
 
 N.mode = "title";
 cs();
@@ -11138,6 +11398,7 @@ a1();
 $p(18.3), ee.fog.density = .011, be.far = 420, setTimeout(() => Dt("title").classList.add("in"), 250);
 window.__game = {
  vAt,
+ market: () => MARKET,
  NPCS,
  car: it,
  PHONE,
