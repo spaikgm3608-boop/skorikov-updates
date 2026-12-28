@@ -4496,7 +4496,7 @@ ee.add(be);
 var CFG_KEY = "skorikov-settings";
 var DEFAULTS = {
  // графика
- res: 0, smooth: !1, texfilter: !1, snap: "ps1", far: Ur ? 100 : 190, fog: 1, night: 1, lamps: 1,
+ fancy: !Ur, res: Ur ? 0 : 720, smooth: !Ur, texfilter: !Ur, snap: Ur ? "ps1" : "off", far: Ur ? 100 : 190, fog: 1, night: 1, lamps: 1,
  fov: 70, bob: 1, sway: 1, bright: 1, contrast: 1, sat: 1, warm: 0, vignette: 1, scan: 0, grain: 0,
  fps: 0, showfps: !1, cross: !0, hud: !0, hudsize: 1,
  // звук
@@ -4537,6 +4537,8 @@ var CFG = Object.assign({}, DEFAULTS),
  KEYS = defaultKeys();
 try {
  let saved = JSON.parse(localStorage.getItem(CFG_KEY) || "{}");
+ // настройки прошлых версий: включаем новую картинку
+ saved.cfg && saved.cfg.fancy === void 0 && !Ur && ["res", "smooth", "texfilter", "snap"].forEach(k => delete saved.cfg[k]);
  Object.assign(CFG, saved.cfg), Object.assign(KEYS, saved.keys)
 } catch {}
 
@@ -4637,7 +4639,7 @@ var wx = Dd(256, 256, (s, t, e) => {
   return e.needsUpdate = !0, e.repeat.set(Math.max(1, s / 2), Math.max(1, t / 2)), e
  },
  rn = s => {
-  if (!0) {
+  if (!CFG.fancy) {
    let t = Object.assign({}, s);
    return delete t.roughness, delete t.metalness, new _r(t)
   }
@@ -6025,10 +6027,94 @@ var Hx = new J,
  HXV = new J,
  kx = new J,
  as = new J(Si.x + Ae.x * 4 + pn.x * 5, Si.y + Ae.y * 4 + pn.y * 5);
+// Процедурные текстуры с рельефом: брёвна, черепица, кирпич, камень, штукатурка.
+var TEXC = {};
+
+function canvasTex(size, draw, color = !0) {
+ let cv = document.createElement("canvas");
+ cv.width = cv.height = size, draw(cv.getContext("2d"), size);
+ let t = new dr(cv);
+ return t.wrapS = t.wrapT = Ms, t.magFilter = 1006, t.minFilter = 1008, t.anisotropy = 4, color && (t.colorSpace = un), t
+}
+
+// карта нормалей из яркости картинки
+function normalFrom(source, strength = 2.5) {
+ let size = 256;
+ return canvasTex(size, c => {
+  c.drawImage(source, 0, 0, size, size);
+  let src = c.getImageData(0, 0, size, size),
+   out = c.createImageData(size, size),
+   h = (x, y) => src.data[(((y + size) % size) * size + (x + size) % size) * 4];
+  for (let y = 0; y < size; y++)
+   for (let x = 0; x < size; x++) {
+    let dx = (h(x - 1, y) - h(x + 1, y)) / 255 * strength,
+     dy = (h(x, y + 1) - h(x, y - 1)) / 255 * strength,
+     len = Math.hypot(dx, dy, 1),
+     i = (y * size + x) * 4;
+    out.data[i] = (dx / len * .5 + .5) * 255, out.data[i + 1] = (dy / len * .5 + .5) * 255, out.data[i + 2] = (1 / len * .5 + .5) * 255, out.data[i + 3] = 255
+   }
+  c.putImageData(out, 0, 0)
+ }, !1)
+}
+
+var speckle = (c, s, n, dark, light, size = 2) => {
+ for (let i = 0; i < n; i++) c.fillStyle = Math.random() < .5 ? dark : light, c.fillRect(Math.random() * s, Math.random() * s, size, size)
+};
+
+var PAINTERS = {
+ logs(c, s) {
+  for (let i = 0; i < 8; i++) {
+   let y = i * s / 8,
+    g = c.createLinearGradient(0, y, 0, y + s / 8);
+   g.addColorStop(0, "#555"), g.addColorStop(.35, "#eee"), g.addColorStop(.7, "#bbb"), g.addColorStop(1, "#333"), c.fillStyle = g, c.fillRect(0, y, s, s / 8)
+  }
+  for (let i = 0; i < 260; i++) c.fillStyle = "rgba(40,30,20,.28)", c.fillRect(Math.random() * s, Math.random() * s, 8 + Math.random() * 40, 1);
+  for (let i = 0; i < 9; i++) c.fillStyle = "rgba(40,25,10,.55)", c.beginPath(), c.ellipse(Math.random() * s, Math.random() * s, 5, 3, 0, 0, 7), c.fill()
+ },
+ shingles(c, s) {
+  for (let row = 0; row < 10; row++)
+   for (let i = -1; i < 9; i++) {
+    let x = i * s / 8 + (row % 2) * s / 16,
+     y = row * s / 10,
+     v = 150 + Math.random() * 90,
+     g = c.createLinearGradient(0, y, 0, y + s / 10);
+    g.addColorStop(0, `rgb(${v*.55},${v*.55},${v*.55})`), g.addColorStop(1, `rgb(${v},${v},${v})`), c.fillStyle = g, c.fillRect(x + 1, y, s / 8 - 2, s / 10 - 1)
+   }
+  speckle(c, s, 700, "rgba(0,0,0,.25)", "rgba(255,255,255,.12)")
+ },
+ brick(c, s) {
+  c.fillStyle = "#d8d8d8", c.fillRect(0, 0, s, s);
+  for (let row = 0; row < 12; row++)
+   for (let i = -1; i < 6; i++) {
+    let v = 110 + Math.random() * 90;
+    c.fillStyle = `rgb(${v+30},${v*.8},${v*.68})`, c.fillRect(i * s / 5 + (row % 2) * s / 10 + 3, row * s / 12 + 3, s / 5 - 5, s / 12 - 5)
+   }
+  speckle(c, s, 1500, "rgba(0,0,0,.2)", "rgba(255,255,255,.15)")
+ },
+ stone(c, s) {
+  c.fillStyle = "#555", c.fillRect(0, 0, s, s);
+  for (let row = 0; row < 6; row++)
+   for (let i = -1; i < 6; i++) {
+    let v = 130 + Math.random() * 100;
+    c.fillStyle = `rgb(${v},${v},${v*.95})`, c.beginPath(), c.roundRect(i * s / 5 + (row % 2) * s / 10 + 3, row * s / 6 + 3, s / 5 - 4 - Math.random() * 8, s / 6 - 6, 12), c.fill()
+   }
+  speckle(c, s, 2500, "rgba(0,0,0,.25)", "rgba(255,255,255,.18)", 3)
+ },
+ plaster(c, s) {
+  c.fillStyle = "#e6e6e6", c.fillRect(0, 0, s, s), speckle(c, s, 5000, "rgba(0,0,0,.09)", "rgba(255,255,255,.35)", 3)
+ }
+};
+
+// пара «цвет + рельеф» для материала
+function surface(kind) {
+ if (TEXC[kind]) return TEXC[kind];
+ let map = canvasTex(256, PAINTERS[kind]);
+ return TEXC[kind] = { map, normalMap: normalFrom(map.image) }
+}
 // Деревня Туманное: избы, четыре магазина с интерьером и жители.
-var VE = Math.atan2(pn.x, pn.y),
+var VILANG = Math.atan2(pn.x, pn.y),
  vAt = (d, u) => new J(Si.x + Ae.x * d + pn.x * u, Si.y + Ae.y * d + pn.y * u);
-var VIL = { time: 0, smoke: [], animals: [], plots: [] };
+var VIL = { time: 0, smoke: [], animals: [], plots: [], lamps: [] };
 var winMat = new Fe({ color: 3359829 }),
  glassMat = new Fe({ color: 11192020, transparent: !0, opacity: .16, depthWrite: !1, side: xn });
 
@@ -6036,18 +6122,24 @@ var winMat = new Fe({ color: 3359829 }),
 var VM = {};
 function mat(color, glow = .1) {
  let key = color + ":" + glow;
- return VM[key] ||= glow ? new _r({ color, emissive: new bt(color).multiplyScalar(glow) }) : new _r({ color })
+ return VM[key] ||= rn({ color, roughness: .85, emissive: new bt(color).multiplyScalar(glow) })
 }
 function planks(color) {
  // чуть светятся сами, иначе в тумане все дома одинаково чёрные
- return VM["planks" + color] ||= new _r({ color, map: wallTex, emissive: new bt(color).multiplyScalar(.2), emissiveMap: wallTex })
+ return VM["planks" + color] ||= textured("logs", color, .16)
+}
+function textured(kind, color, glow = .08, roughness = .9) {
+ let { map, normalMap } = surface(kind),
+  opts = { color, map, roughness, emissive: new bt(color).multiplyScalar(glow), emissiveMap: map };
+ CFG.fancy && (opts.normalMap = normalMap);
+ return VM[kind + color + ":" + glow] ||= rn(opts)
 }
 
 // Участок: группа с локальными осями (z — к дороге) и кирпичиками для неё.
 function plot(d, u, face = u < 0 ? 1 : -1) {
  let g = new de,
   p = vAt(d, u),
-  th = face > 0 ? VE : VE + Math.PI,
+  th = face > 0 ? VILANG : VILANG + Math.PI,
   c = Math.cos(th),
   s = Math.sin(th);
  g.position.set(p.x, 0, p.y), g.rotation.y = th, ee.add(g), VIL.plots.push(g);
@@ -6118,8 +6210,8 @@ function izba(d, u, o) {
   { w = 6, dp = 4.6 } = o,
   wall = planks(o.wall),
   trim = mat(o.trim, .12),
-  roof = mat(o.roof),
-  stone = mat(6710886),
+  roof = textured("shingles", o.roof, .12, .7),
+  stone = textured("stone", 10066329),
   wood = mat(7031598),
   front = dp / 2;
  P.box(w + .2, .4, dp + .2, stone, 0, .2, 0), P.box(w, 2.5, dp, wall, 0, 1.65, 0);
@@ -6127,7 +6219,7 @@ function izba(d, u, o) {
  [-w / 2, w / 2].forEach(x => [-front, front].forEach(z => {
   for (let i = 0; i < 9; i++) P.cyl(.14, .14, .5, wood, x, .55 + i * .28, z, 7).rotation[i % 2 ? "x" : "z"] = Math.PI / 2
  }));
- gable(P, w, dp, 2.9, o.rise || 1.7, roof, planks(o.roof), o.turned);
+ gable(P, w, dp, 2.9, o.rise || 1.7, roof, planks(o.wall), o.turned);
  P.box(.95, 1.9, .08, mat(o.door), .9, 1.35, front + .03), P.box(1.15, .12, .12, trim, .9, 2.36, front + .04);
  P.box(.06, .2, .08, mat(13421772), 1.25, 1.3, front + .1);
  // крыльцо с навесом
@@ -6137,7 +6229,7 @@ function izba(d, u, o) {
  izbaWindow(P, -w / 2 + 1.1, 1.75, front + .03, trim), izbaWindow(P, -w / 2 + 2.6, 1.75, front + .03, trim);
  w > 5.5 && izbaWindow(P, w / 2 - .75, 1.75, front + .03, trim);
  izbaWindow(P, -w / 2 - .03, 1.75, 0, trim, -Math.PI / 2), izbaWindow(P, w / 2 + .03, 1.75, 0, trim, Math.PI / 2);
- P.box(.5, 1.6, .5, mat(8994357), -w / 4, 4.1, -.4), P.box(.62, .14, .62, stone, -w / 4, 4.95, -.4);
+ P.box(.5, 1.6, .5, textured("brick", 14263408), -w / 4, 4.1, -.4), P.box(.62, .14, .62, stone, -w / 4, 4.95, -.4);
  let chimney = P.world(-w / 4, -.4);
  o.smoke && VIL.smoke.push({ x: chimney.x, y: 5.1, z: chimney.y, puffs: [] });
  P.wall(-w / 2, front, w / 2, front), P.wall(-w / 2, -front, w / 2, -front), P.wall(-w / 2, -front, -w / 2, front), P.wall(w / 2, -front, w / 2, front);
@@ -6242,7 +6334,7 @@ function awning(P, a, b, y, z) {
  let green = mat(3300932, .12),
   log = planks(9067600),
   P = shopShell(-75, -9, { wall: log, inner: 12227446, floor: 8017464, frame: green, counter: log, shirt: 3103338, hair: 3811866, hat: !1 });
- P.box(7.4, .14, 6.4, log, 0, 3.15, 0), gable(P, 7.2, 6, 3.2, 1.8, green, log, !1, .55);
+ P.box(7.4, .14, 6.4, log, 0, 3.15, 0), gable(P, 7.2, 6, 3.2, 1.8, textured("shingles", 3300932, .14, .6), log, !1, .55);
  signBoard(P, "РЫБОЛОВ • УДОЧКИ", 4.8, .68, "#3a2410", "#ffd45a", 0, 2.73, 3.15);
  // удочки на задней стене и в бочке у входа
  for (let i = 0; i < 9; i++) {
@@ -6259,7 +6351,7 @@ function awning(P, a, b, y, z) {
 
 // ---------- стройматериалы прораба ----------
 {
- let brick = mat(14069340, .08),
+ let brick = textured("brick", 15786144, .1),
   steel = mat(6184542, .1),
   orange = mat(15236898, .2),
   P = shopShell(70, 64, { wall: brick, inner: 14277081, floor: 8421504, frame: steel, counter: mat(10066329, .15), shirt: 15236898, hair: 3811866, hat: !0 });
@@ -6291,7 +6383,7 @@ function awning(P, a, b, y, z) {
   P = shopShell(-40, 109, { wall: dark, inner: 9401186, floor: 5913378, frame: iron, counter: dark, shirt: 5059872, hair: 6710886, hat: !0 });
  // каменный цоколь
  for (let i = 0; i < 14; i++) [-1, 1].forEach(k => P.box(.34, .3, .16, mat(i % 2 ? 7303023 : 8882055), k * (1.45 + (i % 7) * .34), .16 + Math.floor(i / 7) * .3, 3.12));
- P.box(7.4, .14, 6.4, dark, 0, 3.15, 0), gable(P, 7.2, 6, 3.2, 2.3, mat(2830890), dark, !0, .4);
+ P.box(7.4, .14, 6.4, dark, 0, 3.15, 0), gable(P, 7.2, 6, 3.2, 2.3, textured("shingles", 4013373), dark, !0, .4);
  signBoard(P, "ОХОТНИК", 3.6, .72, "#1f2a18", "#d9c28a", 0, 2.74, 3.15);
  // оленьи рога над входом
  P.box(.34, .4, .2, mat(7031598), 0, 3.85, 3.5);
@@ -6324,7 +6416,7 @@ izba(-12, 21, { wall: 7314838, trim: 13917004, roof: 6184542, door: 4861976, tur
 var MARKET;
 {
  let P = plot(20, -60, 1),
-  brick = mat(14211288, .22),
+  brick = textured("plaster", 14474460, .18, .8),
   green = mat(2392906, .25),
   frame = mat(4474460),
   white = mat(15856113, .42),
@@ -6455,7 +6547,7 @@ Dt("shopL").addEventListener("click", ev => {
   }
   let post = oe(.12, 3, .12, kt(3811866)),
    bulb = new vt(new Le(.2, 8, 6), new Fe({ color: 16769184 }));
-  post.position.set(p.x, 1.5, p.y), bulb.position.set(p.x, 3, p.y), ee.add(post, bulb), addCol(p.x, p.y, .15)
+  post.position.set(p.x, 1.5, p.y), bulb.position.set(p.x, 3, p.y), ee.add(post, bulb), addCol(p.x, p.y, .15), VIL.lamps.push(p)
  });
  for (let u of [-45, 0, 55, 100])
   for (let d = -88; d <= 92; d += 30) {
@@ -6463,7 +6555,7 @@ Dt("shopL").addEventListener("click", ev => {
    let p = vAt(d, u + 3.6),
     post = oe(.12, 3, .12, mat(3811866)),
     bulb = new vt(new Le(.2, 8, 6), new Fe({ color: 16769184 }));
-   post.position.set(p.x, 1.5, p.y), bulb.position.set(p.x, 3, p.y), ee.add(post, bulb), addCol(p.x, p.y, .15), VIL.plots.push(post, bulb)
+   post.position.set(p.x, 1.5, p.y), bulb.position.set(p.x, 3, p.y), ee.add(post, bulb), addCol(p.x, p.y, .15), VIL.plots.push(post, bulb), VIL.lamps.push(p)
   }
  let name = Dc("ДЕРЕВНЯ ТУМАННОЕ", { w: 512, h: 128, size: 56, sw: 5, sh: 1.25, bg: "rgba(20,30,20,.8)", color: "#fff" }),
   at0 = vAt(99, 0);
@@ -6481,9 +6573,20 @@ function bake(group) {
   // люди остаются отдельными фигурами
   let p = m;
   for (; p && p !== group && !p.userData.legs;) p = p.parent;
-  if (p !== group || m.material.map && !m.material.isMeshLambertMaterial) continue;
+  if (p !== group || m.material.isMeshBasicMaterial && m.material.map) continue;
   let geo = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
   geo.applyMatrix4(m.matrixWorld.clone().premultiply(inverse));
+  if (m.material.map && m.material.emissiveMap) {
+   let pos = geo.attributes.position,
+    nor = geo.attributes.normal,
+    uv = geo.attributes.uv;
+   for (let i = 0; i < pos.count; i++) {
+    let ax = Math.abs(nor.getX(i)),
+     ay = Math.abs(nor.getY(i)),
+     az = Math.abs(nor.getZ(i));
+    ay > ax && ay > az ? uv.setXY(i, pos.getX(i) / 2, pos.getZ(i) / 2) : uv.setXY(i, (ax > az ? pos.getZ(i) : pos.getX(i)) / 2, pos.getY(i) / 2)
+   }
+  }
   let list = byMat.get(m.material) || byMat.set(m.material, []).get(m.material);
   list.push(geo), m.removeFromParent()
  }
@@ -9629,7 +9732,7 @@ function Pd(s) {
   let r = 1 + i.t * 4;
   i.m.scale.set(r, r, r), i.m.material.opacity = Math.max(0, .8 - i.t * .9), i.t > 1 && (ee.remove(i.m), i.m.material.dispose(), Td.splice(n, 1))
  }
- Uc > 0 && (Uc -= e, Uc <= 0 && !Cd && (Dt("obj").style.display = "none")), wd > 0 && (wd -= e, wd <= 0 && Ld.classList.remove("on")), Rd -= e, Rd <= 0 && (Rd = .1, ro = (N.mode === "play" || N.mode === "car") && !N.menu && !N.sleeping ? p1() : null), Dr(Bp, "display", ro ? "flex" : "none"), ro && nm(Bp, (document.body.classList.contains("pc") ? N.mode === "car" ? `[${keyName("interact")}] ` : "[ЛКМ] " : "") + ro.label), Bp.classList.toggle("hot", wt.st === "reel" || wt.st === "bite"), N.mode !== "title" && P1(), kc.render(ee, be)
+ Uc > 0 && (Uc -= e, Uc <= 0 && !Cd && (Dt("obj").style.display = "none")), wd > 0 && (wd -= e, wd <= 0 && Ld.classList.remove("on")), Rd -= e, Rd <= 0 && (Rd = .1, ro = (N.mode === "play" || N.mode === "car") && !N.menu && !N.sleeping ? p1() : null), Dr(Bp, "display", ro ? "flex" : "none"), ro && nm(Bp, (document.body.classList.contains("pc") ? N.mode === "car" ? `[${keyName("interact")}] ` : "[ЛКМ] " : "") + ro.label), Bp.classList.toggle("hot", wt.st === "reel" || wt.st === "bite"), N.mode !== "title" && P1(), gfxRender()
 }
 
 function menuLeave(cb) {
@@ -10671,11 +10774,11 @@ function countFrame(ts) {
 }
 
 var PRESETS = {
- "Слабый ПК": { res: 144, far: 80, snap: "ps1", smooth: !1, texfilter: !1, fog: 1.3, grain: 0, scan: 0 },
- "Оригинал PS1": { res: 0, far: DEFAULTS.far, snap: "ps1", smooth: !1, texfilter: !1, fog: 1, grain: 0, scan: 0 },
- "Ретро-телевизор": { res: 224, far: DEFAULTS.far, snap: "strong", smooth: !1, texfilter: !1, fog: 1, grain: .5, scan: .35 },
- "Чёткая картинка": { res: 720, far: 300, snap: "off", smooth: !0, texfilter: !1, fog: .8, grain: 0, scan: 0 },
- "Максимум": { res: "native", far: 420, snap: "off", smooth: !0, texfilter: !0, fog: .7, grain: 0, scan: 0 }
+ "Слабый ПК": { fancy: !1, res: 144, far: 80, snap: "ps1", smooth: !1, texfilter: !1, fog: 1.3, grain: 0, scan: 0 },
+ "Оригинал PS1": { fancy: !1, res: 0, far: DEFAULTS.far, snap: "ps1", smooth: !1, texfilter: !1, fog: 1, grain: 0, scan: 0 },
+ "Ретро-телевизор": { fancy: !1, res: 224, far: DEFAULTS.far, snap: "strong", smooth: !1, texfilter: !1, fog: 1, grain: .5, scan: .35 },
+ "Чёткая картинка": { fancy: !0, res: 720, far: 300, snap: "off", smooth: !0, texfilter: !1, fog: .8, grain: 0, scan: 0 },
+ "Максимум": { fancy: !0, res: "native", far: 420, snap: "off", smooth: !0, texfilter: !0, fog: .7, grain: 0, scan: 0 }
 };
 
 // ---------- экран меню ----------
@@ -10686,6 +10789,7 @@ var PAGES = {
   ["Готовый набор"],
   ["preset", "Качество", "preset"],
   ["Изображение"],
+  ["fancy", "Реалистичные материалы и эффекты", "bool"],
   ["res", "Разрешение", "list", [[144, "144p"], [0, "PS1 (как было)"], [224, "224p"], [360, "360p"], [480, "480p"], [720, "720p"], [1080, "1080p"], ["native", "Родное экрана"]]],
   ["smooth", "Сглаживание пикселей", "bool"],
   ["texfilter", "Сглаживание текстур", "bool"],
@@ -11842,6 +11946,266 @@ function phApps() {
  return [...APPS, ...PHS().apps.filter(id => GAMES[id]).map(id => [id, GAMES[id].name.replace("Flappy Bird", "Flappy"), GAMES[id].color])]
 }
 
+// ---------- реалистичная картинка: отражения, свечение, объёмный свет ----------
+var GFX = { env: null, cubeCam: null, face: 6, envAt: 0, rt: null, lamps: [], count: {} };
+
+// ---- отражения: вокруг игрока снимается панорама, по грани за кадр ----
+var envRT = new ja(128),
+ envCam = new wr(.4, 120, envRT);
+envRT.texture.generateMipmaps = !1;
+
+function envHidden(on) {
+ it.mesh.visible = !on
+}
+
+function updateReflections(now) {
+ if (GFX.face > 5) {
+  if (now - GFX.envAt < 1500) return;
+  GFX.face = 0, GFX.envAt = now, envCam.position.set(be.position.x, 1.6, be.position.z), envCam.updateMatrixWorld(!0)
+ }
+ envHidden(!0);
+ if (!GFX.cubeCam) envCam.update(kc, ee), GFX.cubeCam = !0, GFX.face = 6;
+ else {
+  kc.setRenderTarget(envRT, GFX.face), kc.render(ee, envCam.children[GFX.face]), GFX.face++
+ }
+ envHidden(!1), kc.setRenderTarget(null), GFX.face > 5 && (envRT.texture.needsPMREMUpdate = !0)
+}
+
+function setupMaterials() {
+ let env = envRT.texture,
+  normals = new Map,
+  seen = new Set,
+  glossy = (m, metalness, roughness, boost = 1) => (m.metalness = metalness, m.roughness = roughness, m.envMap = env, m.envMapIntensity = boost),
+  mirror = (m, amount) => (m.envMap = env, m.combine = 1, m.reflectivity = amount, m.needsUpdate = !0);
+ // кузов машины, хром и стёкла
+ it.mesh.traverse(o => {
+  let m = o.material;
+  if (!m || seen.has(m)) return;
+  seen.add(m);
+  let hex = m.color?.getHex();
+  if (m.isMeshStandardMaterial) hex === 9116712 ? glossy(m, .6, .18, 1.6) : hex === 13225685 || hex === 8487297 ? glossy(m, 1, .14, 1.5) : hex === 1052688 ? (m.roughness = .95) : hex === 4863270 ? (m.roughness = .45) : 0, m.needsUpdate = !0;
+  else if (m.isMeshBasicMaterial && m.transparent && m.side === xn && m.blending !== Ha) mirror(m, .7), m.opacity = .2
+ });
+ mirror(glassMat, .9), glassMat.opacity = .28, mirror(winMat, .22);
+ ee.traverse(o => {
+  for (let m of [].concat(o.material || [])) {
+   if (seen.has(m)) continue;
+   seen.add(m);
+   // вода и лужи
+   if (m.isMeshPhongMaterial) mirror(m, .65);
+   // у всех остальных текстур добавляем рельеф
+   else if (m.isMeshStandardMaterial && m.map && !m.normalMap && m.map.image && !m.transparent) {
+    let t = m.map,
+     n = normals.get(t.image);
+    n || normals.set(t.image, n = normalFrom(t.image, 2)), n.repeat.copy(t.repeat), m.normalMap = n, m.needsUpdate = !0
+   }
+  }
+ });
+ // лужи на улицах
+ let water = new Cs({ color: 9082528, roughness: .04, metalness: 1, envMap: env, envMapIntensity: 1.15, transparent: !0, opacity: .88, depthWrite: !1, polygonOffset: !0, polygonOffsetFactor: -8, polygonOffsetUnits: -8 }),
+  disc = new Fp.CircleGeometry(1, 20),
+  placed = 0;
+ for (let k = 0; k < 4e3 && placed < 90; k++) {
+  let p = vAt(-95 + Math.random() * 190, [-45, 0, 55, 100][k % 4] + (Math.random() - .5) * 3.2),
+   q = new vt(disc, water);
+  if (kp(p.x, p.y) > 2.2) continue;
+  q.rotation.set(-Math.PI / 2, 0, Math.random() * 3), q.scale.set(.5 + Math.random() * 1.1, .3 + Math.random() * .7, 1), q.position.set(p.x, .085, p.y), ee.add(q), VIL.plots.push(q), GFX.puddle ||= p, placed++
+ }
+ GFX.count["лужи"] = placed
+}
+
+// ---- свечение фонарей и объёмный свет под ними ----
+var glowTex = canvasTex(128, (c, s) => {
+ let g = c.createRadialGradient(64, 64, 0, 64, 64, 64);
+ g.addColorStop(0, "rgba(255,255,255,1)"), g.addColorStop(.18, "rgba(255,225,170,.6)"), g.addColorStop(1, "rgba(255,200,120,0)"), c.fillStyle = g, c.fillRect(0, 0, s, s)
+});
+var coneMat = new ei({
+  uniforms: { power: { value: 0 }, tint: { value: new bt(16764810) } },
+  vertexShader: "varying vec3 vN; varying vec3 vV; varying float vH; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; vH = uv.y; gl_Position = projectionMatrix * mv; }",
+  // плотнее в середине луча и у лампы, на краях и вдали растворяется
+  fragmentShader: "uniform float power; uniform vec3 tint; varying vec3 vN; varying vec3 vV; varying float vH; void main(){ float edge = pow(abs(dot(normalize(vN), normalize(vV))), 2.0); float near = smoothstep(0.6, 3.0, length(vV)) * (1.0 - smoothstep(30.0, 70.0, length(vV))); gl_FragColor = vec4(tint, power * edge * near * (0.05 + 0.3 * vH * vH)); }",
+  transparent: !0,
+  depthWrite: !1,
+  blending: Ha
+ }),
+ haloMat = new Ts({ map: glowTex, color: 16765066, transparent: !0, depthWrite: !1, blending: Ha, fog: !1 }),
+ poolMat = new Fe({ map: glowTex, color: 16757575, transparent: !0, depthWrite: !1, blending: Ha }),
+ nearLights = [0, 1, 2].map(() => {
+  let l = new es(16765066, 0, 15, 1.6);
+  return ee.add(l), l
+ }),
+ sun = new hr(new Ts({ map: glowTex, color: 16773320, transparent: !0, depthWrite: !1, blending: Ha, fog: !1 }));
+ee.add(sun);
+
+function setupLamps() {
+ let cone = new Gn(2.3, 3, 28, 1, !0),
+  pool = new Nn(5.4, 5.4);
+ for (let p of VIL.lamps) {
+  let beam = new vt(cone, coneMat),
+   halo = new hr(haloMat),
+   floor = new vt(pool, poolMat),
+   group = new de;
+  beam.position.y = 1.5, halo.position.y = 3, halo.scale.set(2.2, 2.2, 1), floor.rotation.x = -Math.PI / 2, floor.position.y = .08;
+  group.add(beam, halo, floor), group.position.set(p.x, 0, p.y), ee.add(group), VIL.plots.push(group), GFX.lamps.push(group)
+ }
+}
+
+function updateLamps() {
+ // Zp: 0 днём, 1 ночью
+ let night = on(Zp * 1.15 + .12, 0, 1);
+ coneMat.uniforms.power.value = night * 1.3, haloMat.opacity = .25 + .75 * night, poolMat.opacity = .55 * night;
+ // настоящие источники света переезжают к ближайшим фонарям
+ let near = GFX.lamps.map(g => [Math.hypot(g.position.x - N.px, g.position.z - N.pz), g]).sort((a, b) => a[0] - b[0]);
+ nearLights.forEach((l, i) => {
+  let g = near[i];
+  g && g[0] < 45 ? (l.position.set(g[1].position.x, 2.9, g[1].position.z), l.intensity = 22 * night * on((45 - g[0]) / 12, 0, 1)) : l.intensity = 0
+ });
+ // солнце днём и луна ночью там же, откуда идёт свет
+ let dir = Lc.position.clone().normalize();
+ sun.position.copy(be.position).addScaledVector(dir, be.far * .8), sun.scale.setScalar(be.far * (Zp > .6 ? .06 : .16)), sun.material.opacity = Zp > .6 ? .9 : .75, sun.material.color.setHex(Zp > .6 ? 12571109 : 16770494)
+}
+
+// ---- постобработка: свечение ярких мест и лучи от солнца ----
+var quadCam = new Er(-1, 1, 1, -1, 0, 1),
+ quadScene = new lr,
+ quad = new vt(new Nn(2, 2));
+quadScene.add(quad);
+var pass = (uniforms, body) => new ei({
+ defines: { NO_SNAP: "" },
+ uniforms: Object.fromEntries(Object.entries(uniforms).map(([k, v]) => [k, { value: v }])),
+ vertexShader: "varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }",
+ fragmentShader: "uniform sampler2D tex; varying vec2 vUv;\n" + body,
+ depthTest: !1,
+ depthWrite: !1
+});
+var brightPass = pass({ tex: null }, "void main(){ vec3 c = texture2D(tex, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(0.55, 1.0, l), 1.0); }"),
+ blurPass = pass({ tex: null, step_: new J }, "uniform vec2 step_; void main(){ vec3 s = texture2D(tex, vUv).rgb * 0.227; for (int i = 1; i < 5; i++) { float w = i == 1 ? 0.1945 : i == 2 ? 0.1216 : i == 3 ? 0.054 : 0.016; s += (texture2D(tex, vUv + step_ * float(i)).rgb + texture2D(tex, vUv - step_ * float(i)).rgb) * w; } gl_FragColor = vec4(s, 1.0); }"),
+ finalPass = pass({ tex: null, glow: null, sunUv: new J, rays: 0 }, "uniform sampler2D glow; uniform vec2 sunUv; uniform float rays; void main(){ vec3 c = texture2D(tex, vUv).rgb + texture2D(glow, vUv).rgb * 0.9; if (rays > 0.0) { vec2 d = (sunUv - vUv) / 32.0; vec2 p = vUv; float w = 1.0; vec3 r = vec3(0.0); for (int i = 0; i < 32; i++) { p += d; r += texture2D(glow, p).rgb * w; w *= 0.95; } c += r * rays; } gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}");
+
+function targets() {
+ let size = kc.getDrawingBufferSize(new J);
+ if (GFX.rt && GFX.rt.scene.width === size.x && GFX.rt.scene.height === size.y) return GFX.rt;
+ GFX.rt && Object.values(GFX.rt).forEach(t => t.dispose());
+ let make = (w, h, opts = {}) => new wn(Math.max(1, Math.round(w)), Math.max(1, Math.round(h)), Object.assign({ type: 1016 }, opts));
+ return GFX.rt = { scene: make(size.x, size.y, { samples: 4 }), a: make(size.x / 4, size.y / 4, { depthBuffer: !1 }), b: make(size.x / 4, size.y / 4, { depthBuffer: !1 }) }
+}
+
+function drawPass(material, target) {
+ quad.material = material, kc.setRenderTarget(target), kc.render(quadScene, quadCam)
+}
+
+function gfxRender() {
+ if (!CFG.fancy) return void kc.render(ee, be);
+ let rt = targets();
+ updateReflections(performance.now()), updateLamps();
+ kc.setRenderTarget(rt.scene), kc.render(ee, be);
+ brightPass.uniforms.tex.value = rt.scene.texture, drawPass(brightPass, rt.a);
+ for (let spread of [1, 2.4]) {
+  blurPass.uniforms.tex.value = rt.a.texture, blurPass.uniforms.step_.value.set(spread / rt.a.width, 0), drawPass(blurPass, rt.b);
+  blurPass.uniforms.tex.value = rt.b.texture, blurPass.uniforms.step_.value.set(0, spread / rt.a.height), drawPass(blurPass, rt.a)
+ }
+ let s = sun.position.clone().project(be),
+  seen = s.z < 1 && Math.abs(s.x) < 1.4 && Math.abs(s.y) < 1.4;
+ finalPass.uniforms.tex.value = rt.scene.texture, finalPass.uniforms.glow.value = rt.a.texture;
+ finalPass.uniforms.sunUv.value.set(s.x * .5 + .5, s.y * .5 + .5), finalPass.uniforms.rays.value = seen ? Zp > .6 ? .035 : .07 : 0;
+ drawPass(finalPass, null)
+}
+
+// ---- тысячи мелких деталей одним вызовом на каждый вид ----
+function scatterDetails() {
+ // быстрый поиск занятых мест
+ let cells = new Map;
+ for (let f of Fs) {
+  let r = f.r + 2;
+  for (let i = Math.floor((f.x - r) / 4); i <= Math.floor((f.x + r) / 4); i++)
+   for (let j = Math.floor((f.z - r) / 4); j <= Math.floor((f.z + r) / 4); j++) {
+    let key = i + ":" + j;
+    (cells.get(key) || cells.set(key, []).get(key)).push(f)
+   }
+ }
+ let free = (x, z, pad) => !(cells.get(Math.floor(x / 4) + ":" + Math.floor(z / 4)) || []).some(f => Math.hypot(f.x - x, f.z - z) < f.r + pad) && !(x > re.x0 - 3 && x < re.x1 + 3 && z > re.z0 - 3 && z < re.z1 + 3),
+  spot = (road, pad) => {
+   for (let k = 0; k < 40; k++) {
+    let home = Math.random() < .12,
+     p = home ? { x: ke.x + (Math.random() - .5) * 60, y: ke.y + (Math.random() - .5) * 60 } : vAt(-102 + Math.random() * 204, -68 + Math.random() * 190);
+    if (kp(p.x, p.y) > road && free(p.x, p.y, pad)) return p
+   }
+  },
+  dummy = new ge,
+  tint = new bt,
+  M = (color, extra = {}) => rn(Object.assign({ color, roughness: .85 }, extra));
+ // count: сколько; parts: [геометрия, материал, высота центра]
+ let spread = (name, count, parts, { road = 3.6, pad = .2, size = [.7, 1.4], colors, solid = 0, tilt = 0, tinted = -1 } = {}) => {
+  let meshes = parts.map(([geo, mat]) => new mi(geo, mat, count)),
+   n = 0;
+  for (let i = 0; i < count; i++) {
+   let p = spot(road, pad);
+   if (!p) continue;
+   let k = size[0] + Math.random() * (size[1] - size[0]),
+    turn = Math.random() * 6.28;
+   parts.forEach(([, , y, dx = 0], j) => {
+    dummy.position.set(p.x + Math.cos(turn) * dx * k, y * k, p.y - Math.sin(turn) * dx * k), dummy.rotation.set((Math.random() - .5) * tilt, turn, (Math.random() - .5) * tilt), dummy.scale.setScalar(k), dummy.updateMatrix(), meshes[j].setMatrixAt(n, dummy.matrix)
+   });
+   colors && meshes[tinted < 0 ? meshes.length - 1 : tinted].setColorAt(n, tint.setHex(colors[i % colors.length]));
+   solid && addCol(p.x, p.y, solid * k), n++
+  }
+  meshes.forEach(m => (m.count = n, m.frustumCulled = !1, ee.add(m))), GFX.count[name] = n
+ };
+ let box = (w, h, d) => new Ci(w, h, d),
+  cyl = (a, b, h, s = 8) => new Ne(a, b, h, s),
+  ball = (r, w = 7, h = 5) => new Le(r, w, h),
+  rock = new jo(1),
+  white = M(16777215);
+ let wood = M(8016432),
+  dark = M(4861976),
+  leaves = M(3698222),
+  iron = M(5921890, { roughness: .4, metalness: .6 });
+ // то, обо что можно споткнуться, расставляется первым
+ spread("берёзы", 170, [[cyl(.07, .13, 3.2), M(14211288), 1.6], [new gr(.75, 1), white, 3.1], [new gr(.55, 1), M(5012058), 3.75, .2], [new gr(.45, 1), M(6192230), 2.75, -.5]], { road: 5, pad: 1.4, size: [.8, 1.4], colors: [5012058, 6192230, 7311456, 8019002], solid: .2, tinted: 1 });
+ spread("бочки", 80, [[cyl(.3, .3, .8, 12), wood, .4], [cyl(.32, .32, .08, 12), iron, .65]], { pad: .9, size: [.8, 1.1], solid: .34 });
+ spread("ящики", 90, [[box(.6, .6, .6), M(10517066), .3], [box(.64, .08, .64), dark, .3]], { pad: .9, size: [.7, 1.2], solid: .4 });
+ spread("пни", 90, [[cyl(.25, .32, .35, 9), dark, .17], [cyl(.24, .24, .02, 9), M(13216354), .355]], { pad: .7, solid: .25 });
+ spread("урны", 45, [[cyl(.22, .17, .6, 10), iron, .3], [cyl(.24, .24, .06, 10), dark, .62]], { road: 3.2, pad: .6, size: [.9, 1.1], solid: .24 });
+ spread("скамейки", 50, [[box(1.5, .09, .4), wood, .48], [box(1.5, .35, .07), wood, .82, 0], [box(.1, .48, .35), dark, .24, -.6], [box(.1, .48, .35), dark, .24, .6]], { pad: 1.2, size: [.95, 1.05], solid: .55 });
+ spread("скворечники", 45, [[cyl(.05, .07, 2.6), dark, 1.3], [box(.34, .4, .3), M(12096372), 2.75], [new Gn(.3, .22, 4), M(8994357), 3.06]], { pad: .7, size: [.9, 1.2], solid: .1 });
+ spread("кусты", 420, [[new gr(.45, 0), white, .25]], { road: 4, pad: .6, size: [.5, 1.4], colors: [3304482, 3895852, 4880950, 5076260] });
+ spread("камни", 900, [[rock, white, .03]], { road: 2.6, size: [.05, .16], colors: [8421504, 9342606, 7105644], tilt: 2 });
+ spread("грибы", 240, [[cyl(.03, .04, .14, 6), M(15525590), .07], [new Le(.1, 8, 5, 0, 6.29, 0, 1.6), white, .12]], { pad: .3, size: [.6, 1.5], colors: [13382946, 10506797, 14263361] });
+ spread("цветы", 1400, [[box(.012, .2, .012), leaves, .1], [ball(.04, 6, 4), white, .21]], { pad: .2, colors: [16777215, 16766720, 14697318, 8409320, 14236742, 5601245] });
+ spread("трава", 7000, [[new Gn(.07, .34, 3), white, .15]], { road: 3.2, size: [.5, 1.5], colors: [3895338, 4683314, 5207090, 3305000, 6257210], tilt: .6 });
+ spread("опавшие листья", 2200, [[new Fp.CircleGeometry(.07, 5).rotateX(-Math.PI / 2), white, .07]], { road: 0, size: [.6, 1.3], colors: [12096560, 10115354, 13215282, 8018966], tilt: .5 });
+ // столбы с проводами вдоль улиц
+ let poles = 0,
+  wire = M(1118481);
+ for (let u of [-49.5, -4.5, 50.5, 95.5]) {
+  let prev;
+  for (let d = -96; d <= 96; d += 16) {
+   let p = vAt(d, u);
+   if (!free(p.x, p.y, .3)) {
+    prev = null;
+    continue
+   }
+   let g = new de,
+    post = new vt(cyl(.09, .13, 5.2), dark),
+    arm = new vt(box(.1, .1, 1.1), dark);
+   post.position.y = 2.6, arm.position.y = 5, arm.rotation.y = -Math.atan2(Ae.y, Ae.x), g.add(post, arm), g.position.set(p.x, 0, p.y), ee.add(g), VIL.plots.push(g), addCol(p.x, p.y, .15), poles++;
+   if (prev) {
+    let line = new vt(box(.015, .015, Math.hypot(p.x - prev.x, p.y - prev.y)), wire);
+    line.position.set((p.x + prev.x) / 2, 4.95, (p.y + prev.y) / 2), line.rotation.y = Math.atan2(p.x - prev.x, p.y - prev.y), ee.add(line), VIL.plots.push(line)
+   }
+   prev = p
+  }
+ }
+ GFX.count["столбы с проводами"] = poles
+}
+
+scatterDetails();
+if (CFG.fancy) setupLamps(), setupMaterials();
+// переключатель материалов действует после перезапуска
+pauseEl.addEventListener("click", ev => {
+ ev.target.closest('[data-k="fancy"]') && (MENU.note = "Материалы сменятся после перезапуска игры.", drawMenu())
+});
+
 
 N.mode = "title";
 cs();
@@ -11851,6 +12215,8 @@ window.__game = {
  vAt,
  games: () => GAMES,
  phs: () => PHS(),
+ gfx: () => GFX,
+ cfg: () => CFG,
  money: v => (at.money = v),
  market: () => MARKET,
  NPCS,
