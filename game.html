@@ -4915,7 +4915,11 @@ function buildRiver() {
   }),
   dk = kt(3811866),
   dd = oe(9.2, .2, L, wood);
- dd.position.y = .14, g.add(dd);
+ dd.position.y = .14, g.add(dd), Object.assign(wood, { polygonOffset: !0, polygonOffsetFactor: -12, polygonOffsetUnits: -12 });
+ [-1, 1].forEach(x => {
+  let b = oe(.35, .34, L, kt(5913378));
+  b.position.set(x * 4.6, .27, 0), g.add(b)
+ });
  [-3.6, 0, 3.6].forEach(x => {
   let b = oe(.5, .6, L, dk);
   b.position.set(x, -.2, 0), g.add(b)
@@ -5185,7 +5189,7 @@ function waveUpdate(e) {
   let x = a[i * 3],
    z = a[i * 3 + 2],
    am = on((120 - Math.abs(x - cx)) / 25, 0, 1) * on((Math.abs(x - RV.bx) - 5) / 10, 0, 1) * on((50 - Math.abs(zr[i])) / 6, 0, 1) * .75;
-  a[i * 3 + 1] = .2 + am * (.09 * Math.sin(.9 * x + 1.7 * t) + .06 * Math.sin(1.1 * z - 1.3 * t + .4 * x) + .04 * Math.sin(1.7 * x - 1.2 * z + 2.6 * t))
+  a[i * 3 + 1] = .09 + .11 * on((Math.abs(x - RV.bx) - 6) / 10, 0, 1) + am * (.09 * Math.sin(.9 * x + 1.7 * t) + .06 * Math.sin(1.1 * z - 1.3 * t + .4 * x) + .04 * Math.sin(1.7 * x - 1.2 * z + 2.6 * t))
  }
  p.needsUpdate = !0, WT2.offset.x += e * .015
 }
@@ -7936,7 +7940,7 @@ Hc.addEventListener("pointermove", s => {
  if (s.pointerId !== vi.id) return;
  let t = s.clientX - vi.lx,
   e = s.clientY - vi.ly;
- vi.lx = s.clientX, vi.ly = s.clientY, t *= CFG.touch * (CFG.invx ? -1 : 1), e *= CFG.touch * (CFG.invy ? -1 : 1), N.mode === "rest" ? restLook(t, e, .0055, .0045) : N.mode === "play" && !N.catchFish && !SK.lock ? (N.yaw -= t * .0055, N.pitch = on(N.pitch - e * .0045, -1.3, 1.3)) : N.mode === "car" && (it.lk = on((it.lk || 0) - t * .0055, -3.1, 3.1), it.lp = on((it.lp || 0) - e * .0045, -1.3, 1.1))
+ vi.lx = s.clientX, vi.ly = s.clientY, t *= CFG.touch * (CFG.invx ? -1 : 1), e *= CFG.touch * (CFG.invy ? -1 : 1), wt.st === "reel" ? fishPull(e * (CFG.invy ? -2 : 2)) : N.mode === "rest" ? restLook(t, e, .0055, .0045) : N.mode === "play" && !N.catchFish && !SK.lock ? (N.yaw -= t * .0055, N.pitch = on(N.pitch - e * .0045, -1.3, 1.3)) : N.mode === "car" && (it.lk = on((it.lk || 0) - t * .0055, -3.1, 3.1), it.lp = on((it.lp || 0) - e * .0045, -1.3, 1.1))
 });
 var qx = s => {
  s.pointerId === vi.id && (vi.id = null)
@@ -8069,7 +8073,7 @@ ee.add(zi);
 
 function c1() {
  let s = Or[at.ri].p;
- wt.weak = wt.req > s, wt.st = "reel", wt.prog = .3, wt.timer = 9, Dt("bite").style.display = "none", Dt("reel").style.display = "block", On.splash(), wt.weak && Ce("\u0422\u044F\u0436\u0435\u043B\u0435\u043D\u043D\u044B\u0439! \u0423\u0434\u043E\u0447\u043A\u0430 \u0442\u0440\u0435\u0449\u0438\u0442\u2026", 2)
+ fightStart(), wt.st = "reel", Dt("bite").style.display = "none", Dt("reel").style.display = "block", On.splash(), wt.weak && Ce("\u0422\u044F\u0436\u0435\u043B\u0435\u043D\u043D\u044B\u0439! \u0423\u0434\u043E\u0447\u043A\u0430 \u0442\u0440\u0435\u0449\u0438\u0442\u2026", 2)
 }
 
 function h1(s) {
@@ -8077,19 +8081,16 @@ function h1(s) {
   if (Fd.getWorldPosition(Sd), wt.st === "cast") {
    wt.t += s / .7;
    let t = Math.min(wt.t, 1);
-   _n.position.lerpVectors(wt.start, wt.target, t), _n.position.y += Math.sin(Math.PI * t) * 2.6, t >= 1 && (wt.st = "wait", wt.wait = (2.5 + Math.random() * 6) * (at.up.lamp ? .75 : 1), vd(wt.target.x, wt.target.z), On.splash())
+   _n.position.lerpVectors(wt.start, wt.target, t), _n.position.y += Math.sin(Math.PI * t) * 2.6, t >= 1 && (wt.st = "wait", wt.wait = (14 + Math.random() * 22) * (at.up.lamp ? .75 : 1), vd(wt.target.x, wt.target.z), On.splash())
   } else if (wt.st === "wait") {
-   if (_n.position.set(wt.target.x, .08 + Math.sin(N.time * 3) * .02, wt.target.z), wt.wait -= s, wt.wait <= 0) {
-    wt.info = Qx(d1()), wt.req = uo[wt.info.tier].req, wt.st = "bite", wt.bite = 1.5, On.bite(), vd(wt.target.x, wt.target.z), Dt("bite").style.display = "block";
+   if (_n.position.set(wt.target.x, .08 + Math.sin(N.time * 3) * .02 - (wt.wait > 3 && wt.wait % 7 < .5 ? Math.abs(Math.sin(N.time * 18)) * .04 : 0), wt.target.z), wt.wait -= s, wt.wait <= 0) {
+    wt.info = Qx(d1()), wt.req = uo[wt.info.tier].req, wt.st = "bite", wt.bite = 1.8, On.bite(), vd(wt.target.x, wt.target.z), Dt("bite").style.display = "block";
     let t = uo[wt.info.tier].s;
     zi.scale.set(t * .45, t, 1), zi.rotation.set(-Math.PI / 2, 0, Math.random() * 6.28), zi.visible = !0, wt.info.tier >= 2 && Ce("\u041F\u043E\u0434 \u0432\u043E\u0434\u043E\u0439 \u043E\u0433\u0440\u043E\u043C\u043D\u0430\u044F \u0442\u0435\u043D\u044C!", 2)
    }
-  } else if (wt.st === "bite") _n.position.set(wt.target.x + (Math.random() - .5) * .08, .08 - .1 * Math.abs(Math.sin(N.time * 16)), wt.target.z), wt.bite -= s, Math.random() < .08 && vd(wt.target.x, wt.target.z), wt.bite <= 0 && (Dt("bite").style.display = "none", zi.visible = !1, wt.st = "wait", wt.wait = 2 + Math.random() * 4, Ce("\u0423\u043F\u0443\u0441\u0442\u0438\u043B! \u0421\u043A\u043E\u0440\u0438\u043A\u043E\u0432 \u0443\u043F\u043B\u044B\u043B. \u0416\u0434\u0451\u043C \u0434\u0430\u043B\u044C\u0448\u0435\u2026"));
+  } else if (wt.st === "bite") _n.position.set(wt.target.x + (Math.random() - .5) * .08, .08 - .1 * Math.abs(Math.sin(N.time * 16)), wt.target.z), wt.bite -= s, Math.random() < .08 && vd(wt.target.x, wt.target.z), wt.bite <= 0 && (Dt("bite").style.display = "none", zi.visible = !1, wt.st = "wait", wt.wait = 8 + Math.random() * 10, Ce("\u0423\u043F\u0443\u0441\u0442\u0438\u043B! \u0421\u043A\u043E\u0440\u0438\u043A\u043E\u0432 \u0443\u043F\u043B\u044B\u043B. \u0416\u0434\u0451\u043C \u0434\u0430\u043B\u044C\u0448\u0435\u2026"));
   else if (wt.st === "reel") {
-   let t = Or[at.ri].p,
-    e = wt.info.tier,
-    n = wt.weak ? 1.3 : (.16 + .07 * e) / (.6 + .2 * t);
-   wt.prog -= n * s, wt.timer -= s, Dt("reelfill").style.width = on(wt.prog, 0, 1) * 100 + "%";
+   fishFight(s);
    let i = on((wt.prog - .25) / .75, 0, 1) * .75,
     r = N.px,
     a = N.pz;
@@ -8317,10 +8318,8 @@ function p1() {
   fn: c1
  };
  if (wt.st === "reel") return {
-  label: "\u0422\u042F\u041D\u0418!!!",
-  fn: () => {
-   wt.prog += .1, On.tick(), N.swing = .5
-  }
+  label: "Тяни мышь на себя",
+  fn: () => {}
  };
  let s = N.px,
   t = N.pz;
@@ -8823,7 +8822,7 @@ function mapFrame() {
    if (!document.pointerLockElement || N.menu || N.sleeping) return;
    let dx = (e.movementX || 0) * CFG.sens * (CFG.invx ? -1 : 1),
     dy = (e.movementY || 0) * CFG.sens * (CFG.invy ? -1 : 1);
-   N.mode === "rest" ? restLook(dx, dy, .0024, .002) : N.mode === "play" && !N.catchFish && !SK.lock ? (N.yaw -= dx * .0024, N.pitch = on(N.pitch - dy * .002, -1.3, 1.3)) : N.mode === "car" && (it.lk = on((it.lk || 0) - dx * .0024, -3.1, 3.1), it.lp = on((it.lp || 0) - dy * .002, -1.3, 1.1))
+   wt.st === "reel" ? fishPull(e.movementY || 0) : N.mode === "rest" ? restLook(dx, dy, .0024, .002) : N.mode === "play" && !N.catchFish && !SK.lock ? (N.yaw -= dx * .0024, N.pitch = on(N.pitch - dy * .002, -1.3, 1.3)) : N.mode === "car" && (it.lk = on((it.lk || 0) - dx * .0024, -3.1, 3.1), it.lp = on((it.lp || 0) - dy * .002, -1.3, 1.1))
   }), addEventListener("wheel", e => {
    if (N.mode !== "play" || N.menu || N.sleeping || N.catchFish || Date.now() - lastW < 150) return;
    let l = [];
@@ -9562,7 +9561,7 @@ function w1(s) {
   gT = N.tool === "gun" && at.gi >= 0;
  cigFrame(s), N.axeT > 0 && (N.axeT -= s), ki.visible = o && !gT && !N.catchFish && N.tool !== "cig" && !(at.axe && (N.axeT > 0 || N.tool === "axe")), Hi.visible = at.axe && (!o || N.axeT > 0 || N.tool === "axe") && !gT && !N.catchFish && N.tool !== "cig", N.swing > 0 && (N.swing = Math.max(0, N.swing - s * 2.6));
  let l = Math.sin(Math.PI * (1 - N.swing)) * (N.swing > 0 ? 1 : 0);
- Hi.rotation.set(-.45 - l * 1.4, 1.35, -.1), Hi.position.set(.4, -.34 + (N.moving ? Math.sin(N.walk * 9) * .012 : 0), -.62 - l * .25), ki.position.set(.38, -.42 + (N.moving ? Math.sin(N.walk * 9) * .01 : 0), -.5), co.rotation.x = -1.05 - l * .5 + (wt.st === "reel" ? Math.sin(N.time * 30) * .04 + .15 : 0) + (wt.st === "bite" ? Math.sin(N.time * 40) * .03 : 0), h1(s)
+ Hi.rotation.set(-.45 - l * 1.4, 1.35, -.1), Hi.position.set(.4, -.34 + (N.moving ? Math.sin(N.walk * 9) * .012 : 0), -.62 - l * .25), ki.position.set(.38, -.42 + (N.moving ? Math.sin(N.walk * 9) * .01 : 0), -.5), co.rotation.x = -1.05 - l * .5 + (wt.st === "reel" ? Math.sin(N.time * 30) * .04 + .15 : 0) + (wt.st === "bite" ? Math.sin(N.time * 40) * .03 : 0), h1(s), rodUpdate(s)
 }
 
 var GEARS = [-1, 0, 1, 2, 3, 4],
@@ -12339,6 +12338,226 @@ function updateNight() {
  sunTarget.position.set(be.position.x, 0, be.position.z), Lc.position.copy(sunTarget.position).addScaledVector(lightDir, 55)
 }
 
+// ---------- удочки с катушкой, леской и поплавком; вываживание мышью на себя ----------
+
+// blank: цвет удилища, wrap: обмотки колец, rings: пропускные кольца, reel: тип катушки
+var RODKIT = [
+ { blank: 7358500, wrap: 12098180, grip: 12098180, rings: 0, reel: "winder", size: 1, metal: 8947848 },
+ { blank: 14206058, wrap: 5910560, grip: 12160600, rings: 4, reel: "drum", size: .9, metal: 9408399, nodes: !0 },
+ { blank: 15265522, wrap: 2250410, grip: 12160600, rings: 6, reel: "spin", size: 1, metal: 13225685 },
+ { blank: 1579034, wrap: 12066342, grip: 2236962, rings: 8, reel: "spin", size: 1.15, metal: 2763315, accent: 12066342 },
+ { blank: 3346176, wrap: 14263361, grip: 2236962, rings: 9, reel: "spin", size: 1.3, metal: 14263361, accent: 9116712 }
+];
+var SEGS = 12,
+ SEGLEN = .19,
+ LINEN = 40;
+var rod = { built: -1, group: new de, segs: [], guides: [], tip: null, reelOut: new ge, crank: new de, bend: 0 };
+co.add(rod.group);
+for (let child of co.children) child !== rod.group && child !== Fd && (child.visible = !1);
+
+var rodMat = (color, roughness = .6, metalness = 0) => rn({ color, roughness, metalness, emissive: new bt(color).multiplyScalar(.12) }),
+ part = (parent, geo, mat, x = 0, y = 0, z = 0) => {
+  let m = new vt(geo, mat);
+  return m.position.set(x, y, z), parent.add(m), m
+ },
+ tube = (r0, r1, h, n = 10) => new Ne(r1, r0, h, n),
+ hoop = (r, t, arc) => new Fp.TorusGeometry(r, t, 6, 14, arc);
+
+function buildReel(g, kit) {
+ let metal = rodMat(kit.metal, .3, .6),
+  dark = rodMat(1579034, .5),
+  accent = rodMat(kit.accent || kit.wrap, .35, .4),
+  line = rodMat(15658734, .4),
+  s = kit.size,
+  reel = new de,
+  crank = rod.crank = new de;
+ reel.position.set(0, .16, -.07 * s), reel.scale.setScalar(s), g.add(reel);
+ if (kit.reel === "winder") {
+  // деревянное мотовильце с намотанной леской
+  part(reel, tube(.02, .02, .2), rodMat(10517066), 0, 0, .04);
+  for (let y of [-.1, .1]) part(reel, new Ci(.08, .02, .03), rodMat(10517066), 0, y, .04);
+  part(reel, tube(.032, .032, .14), line, 0, 0, .04), crank.position.set(0, 0, .04), reel.add(crank)
+ } else if (kit.reel === "drum") {
+  // проводочная катушка
+  let axis = new de;
+  axis.rotation.z = Math.PI / 2, axis.position.z = -.02, reel.add(axis);
+  part(axis, tube(.07, .07, .012, 18), metal, 0, .025), part(axis, tube(.07, .07, .012, 18), metal, 0, -.025), part(axis, tube(.045, .045, .04, 18), line), part(axis, tube(.014, .014, .09), dark);
+  crank.position.set(.05, 0, -.02), reel.add(crank);
+  for (let y of [-.035, .035]) part(crank, tube(.009, .009, .045), dark, .012, y).rotation.z = Math.PI / 2;
+  part(crank, new Ci(.008, .08, .012), metal), part(reel, new Ci(.016, .03, .07), metal, 0, 0, .03)
+ } else {
+  // безынерционная: ножка, корпус, шпуля с леской, дужка и ручка
+  part(reel, new Ci(.018, .05, .08), metal, 0, 0, .03);
+  part(reel, new Le(.05, 14, 10), metal, 0, -.01, -.02).scale.set(.75, 1.15, 1);
+  part(reel, tube(.034, .034, .03, 16), dark, 0, .055, -.02);
+  part(reel, tube(.04, .04, .045, 16), line, 0, .09, -.02);
+  part(reel, tube(.048, .048, .01, 16), accent, 0, .117, -.02);
+  part(reel, tube(.016, .016, .012), dark, 0, .128, -.02);
+  part(reel, hoop(.062, .005, Math.PI), metal, 0, .085, -.02);
+  crank.position.set(.045, -.01, -.02), reel.add(crank);
+  part(crank, tube(.01, .01, .04), dark, .014).rotation.z = Math.PI / 2;
+  part(crank, new Ci(.01, .09, .012), metal, .035, -.035);
+  part(crank, tube(.016, .016, .05), accent, .06, -.075).rotation.z = Math.PI / 2
+ }
+ rod.reelOut.position.set(0, .16 + (kit.reel === "spin" ? .1 : .03) * s, -.085 * s), g.add(rod.reelOut)
+}
+
+function buildRod(i) {
+ let kit = RODKIT[i] || RODKIT[0],
+  g = rod.group,
+  blank = rodMat(kit.blank, i > 1 ? .28 : .7, i > 1 ? .25 : 0),
+  wrap = rodMat(kit.wrap, .4, .2),
+  grip = rodMat(kit.grip, .95),
+  metal = rodMat(kit.metal, .25, .8);
+ for (; g.children.length;) g.remove(g.children[0]);
+ rod.built = i, rod.segs = [], rod.guides = [];
+ // рукоять с затыльником и держателем катушки
+ part(g, tube(.03, .03, .03), metal, 0, -.29);
+ part(g, tube(.026, .022, .36, 12), grip, 0, -.1);
+ for (let y = -.24; y < .06; y += .045) part(g, hoop(.0255, .0025), rodMat(9071162, 1), 0, y).rotation.x = Math.PI / 2;
+ part(g, tube(.017, .017, .2), metal, 0, .16), part(g, tube(.024, .024, .03), wrap, 0, .09), part(g, tube(.024, .024, .03), wrap, 0, .24);
+ buildReel(g, kit);
+ let parent = g,
+  radius = k => .017 - .013 * k / SEGS;
+ for (let k = 0; k < SEGS; k++) {
+  let seg = new de;
+  seg.position.y = k ? SEGLEN : .26, parent.add(seg), parent = seg, rod.segs.push(seg);
+  let r0 = radius(k) * (i ? 1 : 1.25),
+   r1 = radius(k + 1) * (i ? 1 : 1.25),
+   stick = part(seg, tube(r0, r1, SEGLEN + .004, i ? 10 : 6), blank, 0, SEGLEN / 2);
+  i || (stick.position.x = (k % 3 - 1) * .003, part(seg, new Gn(.006, .03, 4), blank, r0, .06, 0).rotation.z = k % 4 ? 0 : -1);
+  if (kit.nodes && k % 2) part(seg, hoop(r0, .0035), rodMat(8018966), 0, .01).rotation.x = Math.PI / 2;
+  // кольца равномерно по длине, последнее на самом кончике
+  if (kit.rings && Math.floor((k + 1) * kit.rings / SEGS) > Math.floor(k * kit.rings / SEGS)) {
+   let size = .024 - .016 * k / SEGS,
+    anchor = new ge;
+   anchor.position.set(0, SEGLEN, -r1 - size), seg.add(anchor), rod.guides.push(anchor);
+   part(seg, hoop(size, .0028), metal, 0, SEGLEN, -r1 - size).rotation.x = Math.PI / 2;
+   part(seg, tube(r1 + .002, r1 + .002, .025), wrap, 0, SEGLEN - .012), part(seg, new Ci(.004, .004, size), metal, 0, SEGLEN, -r1 - size / 2)
+  }
+ }
+ parent.add(Fd), Fd.position.set(0, SEGLEN, kit.rings ? -.012 : 0)
+}
+
+// поплавок, грузило и крючок
+{
+ for (; _n.children.length;) _n.remove(_n.children[0]);
+ let red = rodMat(14692400, .25),
+  white = rodMat(15921906, .3),
+  steel = rodMat(10066329, .25, .9);
+ part(_n, new Le(.06, 14, 8, 0, 6.29, 0, 1.571), red).scale.y = 1.5;
+ part(_n, new Le(.06, 14, 8, 0, 6.29, 1.571, 1.571), white).scale.y = 1.2;
+ part(_n, hoop(.06, .005), rodMat(1579034), 0, 0).rotation.x = Math.PI / 2;
+ part(_n, tube(.007, .005, .13), white, 0, .15), part(_n, tube(.009, .009, .05), red, 0, .23);
+ part(_n, tube(.008, .008, .09), white, 0, -.11);
+ part(_n, tube(.0018, .0018, .34), steel, 0, -.32);
+ part(_n, new Le(.017, 8, 6), rodMat(5592405, .5, .6), 0, -.34);
+ part(_n, tube(.005, .005, .07), steel, 0, -.52);
+ part(_n, hoop(.024, .005, Math.PI * 1.35), steel, -.024, -.555).rotation.z = Math.PI;
+ part(_n, new Gn(.008, .025, 6), steel, -.047, -.54);
+ // червяк на крючке
+ part(_n, hoop(.022, .01, Math.PI * 1.2), rodMat(12606558, .6), -.022, -.565).rotation.z = Math.PI * .9
+}
+
+var linePos = new Float32Array(LINEN * 3),
+ linePts = [];
+Vx.setAttribute("position", new we(linePos, 3));
+
+function setLine(points) {
+ for (let i = 0; i < LINEN; i++) {
+  let p = points[Math.min(i, points.length - 1)];
+  linePos[i * 3] = p.x, linePos[i * 3 + 1] = p.y, linePos[i * 3 + 2] = p.z
+ }
+ Vx.attributes.position.needsUpdate = !0
+}
+
+// ---- вываживание ----
+var fightEl = document.createElement("div");
+fightEl.id = "fight";
+fightEl.innerHTML = '<b></b><div><i></i></div><small>натяжение лески</small>';
+document.body.appendChild(fightEl);
+var fightCss = document.createElement("style");
+fightCss.textContent = "#fight{display:none;position:absolute;left:50%;bottom:36%;width:min(60vw,340px);transform:translateX(-50%);text-align:center;color:#fff;text-shadow:2px 2px 0 #000;pointer-events:none;z-index:5}#fight b{display:block;font-size:20px;margin-bottom:6px}#fight div{height:12px;background:#000;border:2px solid #a9b2d4}#fight i{display:block;height:100%;width:0;background:#58a84a}#fight.jerk b{color:#ff5a40}";
+document.head.appendChild(fightCss);
+
+function fightStart() {
+ let tier = wt.info.tier,
+  power = Or[at.ri].p;
+ wt.weak = wt.req > power, wt.prog = .25, wt.tension = 0, wt.stroke = 0, wt.jerk = 0, wt.can = .6, wt.next = 2 + Math.random() * 2.5, wt.timer = 90;
+ wt.gain = .17 / (1 + .45 * tier) * (.75 + .15 * power) * (wt.weak ? .4 : 1)
+}
+
+// d > 0: мышь на себя (вытягиваем), d < 0: от себя (подматываем перед новым рывком)
+function fishPull(d) {
+ if (wt.st !== "reel") return;
+ if (d < 0) return void (wt.stroke = Math.max(0, wt.stroke + d / 220));
+ let pull = Math.min(d / 280, 1 - wt.stroke, wt.can);
+ if (pull <= 0) return;
+ wt.stroke += pull, wt.can -= pull;
+ wt.jerk > 0 ? wt.tension += pull * (wt.weak ? 3 : 2) : (wt.prog += pull * wt.gain, wt.tension += pull * .06)
+}
+
+function fishFight(s) {
+ let tier = wt.info.tier;
+ wt.timer -= s, wt.next -= s, wt.jerk -= s, wt.can = Math.min(.6, wt.can + 1.6 * s);
+ wt.next <= 0 && (wt.jerk = .9 + .12 * tier, wt.next = wt.jerk + Math.max(1.4, 4.2 - .5 * tier) + Math.random() * 2, On.splash(), vd(_n.position.x, _n.position.z));
+ wt.prog -= (.014 + .006 * tier + (wt.jerk > 0 ? .02 : 0)) * s;
+ wt.tension = Math.max(0, wt.tension - (wt.jerk > 0 ? .08 : .4) * s) + (wt.weak ? .5 * s : 0);
+ Dt("reelfill").style.width = on(wt.prog, 0, 1) * 100 + "%";
+ if (wt.tension >= 1) return void ho(wt.weak ? "Леска порвалась! Для такого Скорикова нужна удочка посильнее." : "Леска порвалась! Не тяни, когда он дёргает.");
+ let text = wt.jerk > 0 ? "РЫВОК! НЕ ТЯНИ" : wt.stroke > .92 ? "подмотай: мышь от себя ↑" : "ТЯНИ НА СЕБЯ ↓";
+ fightEl.firstChild.textContent !== text && (fightEl.firstChild.textContent = text), fightEl.classList.toggle("jerk", wt.jerk > 0);
+ let bar = fightEl.querySelector("i");
+ bar.style.width = on(wt.tension, 0, 1) * 100 + "%", bar.style.background = wt.tension > .7 ? "#e04a2a" : wt.tension > .4 ? "#e0b02a" : "#58a84a"
+}
+
+var tipAt = new R,
+ hang = new R;
+
+function rodUpdate(s) {
+ at.ri !== rod.built && buildRod(at.ri);
+ let reeling = wt.st === "reel",
+  busy = wt.st !== "idle",
+  shown = ki.visible;
+ fightEl.style.display = reeling ? "block" : "none";
+ // удочку поднимаем вслед за мышью, камера чуть отклоняется назад
+ let stroke = reeling ? wt.stroke : 0;
+ rod.pull = Mi(rod.pull || 0, stroke, Math.min(1, s * 14));
+ // рукоять с катушкой держим в кадре
+ ki.position.x -= .15, ki.position.y += .17, ki.position.z -= .16, ki.scale.setScalar(.72);
+ co.rotation.x += rod.pull * .55, be.rotation.x += rod.pull * .07;
+ // изгиб: чем сильнее натяжение, тем круче кончик
+ let target = reeling ? .55 + wt.tension * .7 + rod.pull * .5 + (wt.jerk > 0 ? .35 + Math.sin(N.time * 34) * .12 : 0) : wt.st === "bite" ? .3 + Math.sin(N.time * 30) * .14 : wt.st === "cast" ? -.25 * Math.sin(wt.t * Math.PI) : .06;
+ rod.bend = Mi(rod.bend, target, Math.min(1, s * 12));
+ rod.segs.forEach((seg, k) => seg.rotation.x = -rod.bend * (k / SEGS) ** 2 * 3 / SEGS);
+ reeling && rod.pull - (rod.last || 0) < -.002 && (rod.crank.rotation.x -= s * 16);
+ wt.st === "cast" && (rod.crank.rotation.x += s * 20), rod.last = rod.pull;
+ Gc.visible = _n.visible = shown || busy;
+ if (!Gc.visible) return;
+ be.updateMatrixWorld(!0);
+ Fd.getWorldPosition(tipAt);
+ if (!busy) hang.copy(tipAt), hang.y -= .55 + Math.sin(N.time * 1.9) * .01, hang.x += Math.sin(N.time * 1.3) * .015, _n.position.copy(hang), _n.scale.setScalar(.55);
+ else _n.scale.setScalar(1);
+ // леска: катушка, кольца, кончик, затем провисает до поплавка
+ let points = linePts;
+ points.length = 0, points.push(rod.reelOut.getWorldPosition(new R));
+ for (let guide of rod.guides) points.push(guide.getWorldPosition(new R));
+ points.push(tipAt.clone());
+ let end = _n.position.clone();
+ end.y += .25 * _n.scale.y;
+ let sag = busy && !reeling ? Math.min(.6, tipAt.distanceTo(end) * .06) : 0,
+  left = LINEN - points.length;
+ for (let j = 1; j <= left; j++) {
+  let k = j / left,
+   p = tipAt.clone().lerp(end, k);
+  p.y -= Math.sin(Math.PI * k) * sag, points.push(p)
+ }
+ setLine(points)
+}
+
+Gc.material.color.setHex(9211020), Gc.material.opacity = .65;
+buildRod(at.ri || 0);
+
 
 N.mode = "title";
 cs();
@@ -12349,6 +12568,7 @@ window.__game = {
  games: () => GAMES,
  phs: () => PHS(),
  gfx: () => GFX,
+ fish: { wt: () => wt, at: () => at, cast: () => l1(), hook: () => c1(), pull: d => fishPull(d), pond: () => Te, river: () => RV },
  cfg: () => CFG,
  money: v => (at.money = v),
  market: () => MARKET,
