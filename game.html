@@ -10988,6 +10988,18 @@ function loadVideos() {
 }
 var VIDEOS = loadVideos();
 
+// ролики каждый раз идут в случайном порядке и лента не начинается с того же, что в прошлый раз
+var ttFirst;
+function shuffled(list) {
+ let out = list.slice();
+ for (let i = out.length - 1; i > 0; i--) {
+  let j = Math.floor(Math.random() * (i + 1));
+  [out[i], out[j]] = [out[j], out[i]]
+ }
+ out.length > 1 && out[0].id === ttFirst && out.push(out.shift());
+ return ttFirst = out[0]?.id, out
+}
+
 function videoURL(v) {
  if (!v.url) {
   let bin = atob(document.getElementById(v.id).textContent),
@@ -11122,7 +11134,7 @@ function phLeave() {
 
 function phGo(app, sub = null) {
  // новые файлы из папки появляются при каждом открытии TikTok
- app === "tt" && (VIDEOS = loadVideos());
+ app === "tt" && (VIDEOS = shuffled(loadVideos()), TT.at = 0);
  phLeave(), PHONE.app = app, PHONE.sub = sub, PHONE.typed = "";
  phDraw()
 }
@@ -11156,7 +11168,7 @@ function phDraw() {
  phStatus.innerHTML = `<span class="phtime">${phClock()}</span><span>▂▄▆ 3G ▮▮▯ 64%</span>`;
  phScreen.style.filter = `brightness(${PH.bright})`;
  phView.style.background = PHONE.app === "home" ? WALLS[PH.wall] : "#111418";
- PHONE.app === "tt" ? ttDraw() : phView.innerHTML = SCREENS[PHONE.app]()
+ PHONE.app === "tt" ? ttDraw() : PHONE.app === "bird" ? birdDraw() : phView.innerHTML = SCREENS[PHONE.app]()
 }
 
 var bar = title => `<div class="bar"><button data-a="back">‹</button><span>${title}</span></div>`;
@@ -11383,6 +11395,7 @@ function phoneKey(e) {
  let c = e.code;
  if (e.target.matches?.("input[type=text],textarea")) return void (c === "Enter" && e.target.closest(".send") && phView.querySelector("[data-a=send]") && ttSend());
  if (isKey("phone", c)) return void (e.repeat || phoneClose());
+ if (PHONE.app === "bird" && (c === "Space" || c === "ArrowUp")) return e.preventDefault(), void (e.repeat || birdFlap());
  if (PHONE.app === "tt") {
   if (c === "ArrowDown" || c === "ArrowUp") e.preventDefault(), e.repeat || ttMove(c === "ArrowDown" ? 1 : -1);
   else if (c === "Space") e.preventDefault(), e.repeat || ttPause()
@@ -11410,6 +11423,98 @@ setInterval(() => {
   }, 1e3)
 }
 
+// ---------- Flappy Bird в телефоне ----------
+IC.bird = ICON("M4 12a7 7 0 0 1 7-7h2a6 6 0 0 1 5.7 4.2L23 11l-4 2.2A7 7 0 0 1 12 19h-1a7 7 0 0 1-7-7zm11-4a1.4 1.4 0 1 0 0 2.8A1.4 1.4 0 0 0 15 8zM2 9l5 2.5L2 15z");
+APPS.push(["bird", "Flappy Bird", "#4ec0ca"]);
+
+// маленький холст растягивается без сглаживания — получаются крупные пиксели
+var BIRD = { w: 120, h: 200, ground: 22, gap: 56, frame: 0 };
+
+function birdReset() {
+ Object.assign(BIRD, { state: "ready", y: 90, vy: 0, pipes: [], score: 0, time: 0, deadAt: 0 })
+}
+
+function birdFlap() {
+ if (BIRD.state === "over") {
+  // пауза, чтобы нечаянно не начать заново тем же нажатием
+  performance.now() - BIRD.deadAt > 500 && birdReset();
+  return
+ }
+ BIRD.state = "play", BIRD.vy = -2.7, On.tick()
+}
+
+function birdStep() {
+ BIRD.time++;
+ if (BIRD.state === "ready") return void (BIRD.y = 90 + Math.sin(BIRD.time / 12) * 3);
+ let floor = BIRD.h - BIRD.ground;
+ BIRD.vy = Math.min(BIRD.vy + .16, 4), BIRD.y = Math.min(BIRD.y + BIRD.vy, floor - 5), BIRD.y < 5 && (BIRD.y = 5, BIRD.vy = 0);
+ if (BIRD.state === "play") {
+  let last = BIRD.pipes[BIRD.pipes.length - 1];
+  (!last || last.x < BIRD.w - 68) && BIRD.pipes.push({ x: BIRD.w + 4, top: 18 + Math.floor(Math.random() * (floor - BIRD.gap - 36)), passed: !1 });
+  for (let p of BIRD.pipes) {
+   p.x -= 1.15;
+   !p.passed && p.x + 22 < 30 && (p.passed = !0, BIRD.score++, On.coin());
+   36 > p.x && 26 < p.x + 22 && (BIRD.y - 4 < p.top || BIRD.y + 4 > p.top + BIRD.gap) && birdDie()
+  }
+  BIRD.pipes = BIRD.pipes.filter(p => p.x > -28)
+ }
+ BIRD.y >= floor - 5 && BIRD.state === "play" && birdDie()
+}
+
+function birdDie() {
+ if (BIRD.state !== "play") return;
+ BIRD.state = "over", BIRD.deadAt = performance.now(), On.pick(), BIRD.score > (PH.best || 0) && (PH.best = BIRD.score, phSave())
+}
+
+function birdPaint(c) {
+ let { w, h, ground } = BIRD,
+  floor = h - ground,
+  rect = (color, x, y, rw, rh) => (c.fillStyle = color, c.fillRect(Math.round(x), Math.round(y), rw, rh)),
+  text = (t, y, size = 10) => {
+   c.font = `${size}px "PixBody",monospace`, c.textAlign = "center", c.fillStyle = "#23333a", c.fillText(t, w / 2 + 1, y + 1, w - 10), c.fillStyle = "#fff", c.fillText(t, w / 2, y, w - 10)
+  },
+  scroll = BIRD.state === "over" ? 0 : BIRD.time;
+ rect("#4ec0ca", 0, 0, w, h);
+ // облака и кусты
+ for (let i = 0; i < 4; i++) {
+  let x = (i * 44 - scroll * .2 % 44);
+  rect("#e9fcd9", x, floor - 30, 26, 10), rect("#e9fcd9", x + 6, floor - 37, 14, 8), rect("#7fd06a", x + 14, floor - 12, 30, 12), rect("#7fd06a", x + 20, floor - 17, 16, 6)
+ }
+ for (let p of BIRD.pipes) {
+  for (let [y, ph, lip] of [[0, p.top, p.top - 9], [p.top + BIRD.gap, floor - p.top - BIRD.gap, p.top + BIRD.gap]]) {
+   rect("#3b5a1d", p.x, y, 22, ph), rect("#73bf2e", p.x + 1, y, 20, ph), rect("#a7e65a", p.x + 3, y, 4, ph);
+   rect("#3b5a1d", p.x - 2, lip, 26, 9), rect("#73bf2e", p.x - 1, lip + 1, 24, 7), rect("#a7e65a", p.x + 1, lip + 1, 4, 7)
+  }
+ }
+ rect("#ded895", 0, floor, w, ground), rect("#5a8a2a", 0, floor, w, 6);
+ for (let i = -1; i < 16; i++) rect("#9ce659", i * 9 - scroll * 1.15 % 9, floor + 1, 5, 4);
+ // птица
+ let y = BIRD.y - 6,
+  wing = BIRD.state !== "over" && BIRD.time % 16 < 8 ? 0 : 3;
+ rect("#3a2a10", 25, y + 1, 13, 10), rect("#3a2a10", 27, y - 1, 9, 14), rect("#f8c520", 26, y + 2, 11, 8), rect("#f8c520", 28, y, 7, 12);
+ rect("#fff", 33, y + 1, 4, 5), rect("#111", 35, y + 3, 2, 2), rect("#f06020", 35, y + 7, 7, 3), rect("#fff3b0", 25, y + 4 + wing, 7, 4);
+ if (BIRD.state === "ready") text("FLAPPY BIRD", 48, 13), text("Жми, чтобы лететь", 132, 8), text("Рекорд: " + (PH.best || 0), 146, 8);
+ else text(String(BIRD.score), 30, 20);
+ BIRD.state === "over" && (rect("#3a2a10", 6, 66, 108, 62), rect("#ded895", 8, 68, 104, 58), text("Конец игры", 82, 9), text("Счёт: " + BIRD.score, 96, 9), text("Рекорд: " + (PH.best || 0), 108, 9), text("Нажми ещё раз", 121, 8))
+}
+
+function birdDraw() {
+ cancelAnimationFrame(BIRD.frame), birdReset();
+ phView.innerHTML = bar("Flappy Bird") + `<canvas class="bird" width="${BIRD.w}" height="${BIRD.h}" style="flex:1;min-height:0;width:100%;object-fit:contain;image-rendering:pixelated;background:#4ec0ca;touch-action:none;cursor:pointer"></canvas>`;
+ let cv = phView.querySelector("canvas.bird"),
+  c = cv.getContext("2d"),
+  last = performance.now(),
+  lag = 0;
+ cv.addEventListener("pointerdown", e => (e.preventDefault(), birdFlap()));
+ let loop = now => {
+  if (!cv.isConnected || !PHONE.open) return;
+  // физика идёт 60 раз в секунду на любом мониторе; в меню паузы стоит
+  for (lag = MENU.open ? 0 : Math.min(lag + now - last, 100); lag >= 1000 / 60; lag -= 1000 / 60) birdStep();
+  last = now, birdPaint(c), BIRD.frame = requestAnimationFrame(loop)
+ };
+ birdPaint(c), BIRD.frame = requestAnimationFrame(loop)
+}
+
 
 N.mode = "title";
 cs();
@@ -11417,6 +11522,8 @@ a1();
 $p(18.3), ee.fog.density = .011, be.far = 420, setTimeout(() => Dt("title").classList.add("in"), 250);
 window.__game = {
  vAt,
+ bird: () => BIRD,
+ flap: () => birdFlap(),
  market: () => MARKET,
  NPCS,
  car: it,
