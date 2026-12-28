@@ -6403,7 +6403,7 @@ var GOODS = [
 
 function marketMenu() {
  Dt("shopT").textContent = "УНИВЕРСАМ";
- return GOODS.map(([name, about, price], i) => `<div class="it"><div><b>${name}</b><br><small>${about}</small></div><button data-buy="${i}" ${at.money < price ? 'class="no"' : ""}>${price} Р</button></div>`).join("")
+ return gadgetMenu() + GOODS.map(([name, about, price], i) => `<div class="it"><div><b>${name}</b><br><small>${about}</small></div><button data-buy="${i}" ${at.money < price ? 'class="no"' : ""}>${price} Р</button></div>`).join("")
 }
 
 Dt("shopL").addEventListener("click", ev => {
@@ -11165,10 +11165,12 @@ function phoneBack() {
 }
 
 function phDraw() {
- phStatus.innerHTML = `<span class="phtime">${phClock()}</span><span>▂▄▆ 3G ▮▮▯ 64%</span>`;
+ phStatus.innerHTML = `<span class="phtime">${phClock()}</span><span>▂▄▆ 3G <span class="phbatt">${battText()}</span></span>`;
  phScreen.style.filter = `brightness(${PH.bright})`;
  phView.style.background = PHONE.app === "home" ? WALLS[PH.wall] : "#111418";
- PHONE.app === "tt" ? ttDraw() : PHONE.app === "bird" ? birdDraw() : phView.innerHTML = SCREENS[PHONE.app]()
+ // разряженный телефон ничего не открывает; свой цвет корпуса у каждой модели
+ phoneEl.dataset.model = PHS().model, PHONE.dead = PHS().batt <= 0, RUN.game = null;
+ PHONE.dead ? (phView.style.background = "#000", phView.innerHTML = deadScreen()) : PHONE.app === "tt" ? ttDraw() : GAMES[PHONE.app] ? gameDraw(PHONE.app) : phView.innerHTML = SCREENS[PHONE.app]()
 }
 
 var bar = title => `<div class="bar"><button data-a="back">‹</button><span>${title}</span></div>`;
@@ -11176,7 +11178,7 @@ var bar = title => `<div class="bar"><button data-a="back">‹</button><span>${t
 var SCREENS = {
  home() {
   let unread = MAILS.filter(m => !PH.read[m[0]]).length;
-  return `<div class="desk">${APPS.map(([id, name, color]) => `<button class="app" data-a="app" data-v="${id}"><i style="background:${color}">${IC[id]}${id === "mail" && unread ? `<em>${unread}</em>` : ""}</i>${name}</button>`).join("")}</div>`
+  return `<div class="desk">${phApps().map(([id, name, color]) => `<button class="app" data-a="app" data-v="${id}"><i style="background:${color}">${IC[id]}${id === "mail" && unread ? `<em>${unread}</em>` : ""}</i>${name}</button>`).join("")}</div>`
  },
  phone() {
   if (PHONE.sub?.call) {
@@ -11395,7 +11397,7 @@ function phoneKey(e) {
  let c = e.code;
  if (e.target.matches?.("input[type=text],textarea")) return void (c === "Enter" && e.target.closest(".send") && phView.querySelector("[data-a=send]") && ttSend());
  if (isKey("phone", c)) return void (e.repeat || phoneClose());
- if (PHONE.app === "bird" && (c === "Space" || c === "ArrowUp")) return e.preventDefault(), void (e.repeat || birdFlap());
+ if (GAMES[PHONE.app]) return /^(Arrow|Key[WASD]$|Space)/.test(c) && (e.preventDefault(), RUN.held.add(c), e.repeat || gameKey(c)), void 0;
  if (PHONE.app === "tt") {
   if (c === "ArrowDown" || c === "ArrowUp") e.preventDefault(), e.repeat || ttMove(c === "ArrowDown" ? 1 : -1);
   else if (c === "Space") e.preventDefault(), e.repeat || ttPause()
@@ -11423,96 +11425,421 @@ setInterval(() => {
   }, 1e3)
 }
 
-// ---------- Flappy Bird в телефоне ----------
-IC.bird = ICON("M4 12a7 7 0 0 1 7-7h2a6 6 0 0 1 5.7 4.2L23 11l-4 2.2A7 7 0 0 1 12 19h-1a7 7 0 0 1-7-7zm11-4a1.4 1.4 0 1 0 0 2.8A1.4 1.4 0 0 0 15 8zM2 9l5 2.5L2 15z");
-APPS.push(["bird", "Flappy Bird", "#4ec0ca"]);
-
-// маленький холст растягивается без сглаживания — получаются крупные пиксели
-var BIRD = { w: 120, h: 200, ground: 22, gap: 56, frame: 0 };
-
-function birdReset() {
- Object.assign(BIRD, { state: "ready", y: 90, vy: 0, pipes: [], score: 0, time: 0, deadAt: 0 })
+// корпуса новых телефонов
+{
+ let css = document.createElement("style");
+ css.textContent = '#phone[data-model="1"] .body{border-color:#5b9bd5;background:linear-gradient(145deg,#2b5c8a,#0b1a2b 45%,#132a42)}#phone[data-model="2"] .body{border-color:#e0bc5e;background:linear-gradient(145deg,#8a6d1f,#1a1405 45%,#2c220a)}';
+ document.head.appendChild(css)
 }
 
-function birdFlap() {
- if (BIRD.state === "over") {
-  // пауза, чтобы нечаянно не начать заново тем же нажатием
-  performance.now() - BIRD.deadAt > 500 && birdReset();
-  return
- }
- BIRD.state = "play", BIRD.vy = -2.7, On.tick()
+// ---------- модели телефонов, батарея, Play Маркет и игры ----------
+// всё купленное лежит в сохранении игры, поэтому новая игра начинается со старого телефона
+var PHS = () => at.phone ||= { model: 0, charger: !1, batt: 100, apps: ["bird"] };
+
+var MODELS = [
+ { name: "«Кирпич»", price: 0, about: "Старенький. Тянет простые игры.", cap: 1 },
+ { name: "«Ромашка»", price: 900, about: "Батарея вдвое дольше. Тетрис и 3D-гонки.", cap: 2 },
+ { name: "«Флагман Про»", price: 3000, about: "Батарея вчетверо дольше. Тянет всё.", cap: 4 }
+];
+var CHARGER_PRICE = 200;
+
+var charging = () => PHS().charger && (N.mode === "car" || N.px > re.x0 && N.px < re.x1 && N.pz > re.z0 && N.pz < re.z1);
+
+var battText = () => `${charging() ? "⚡" : "▮"} ${Math.ceil(PHS().batt)}%`;
+
+function deadScreen() {
+ return `<div class="call" style="background:#000;height:100%"><h2>🪫</h2><div class="say">${charging() ? "Заряжается… подожди пару секунд." : PHS().charger ? "Батарея села. Заряди дома или в машине." : "Батарея села. Купи зарядку в универсаме."}</div></div>`
 }
 
-function birdStep() {
- BIRD.time++;
- if (BIRD.state === "ready") return void (BIRD.y = 90 + Math.sin(BIRD.time / 12) * 3);
- let floor = BIRD.h - BIRD.ground;
- BIRD.vy = Math.min(BIRD.vy + .16, 4), BIRD.y = Math.min(BIRD.y + BIRD.vy, floor - 5), BIRD.y < 5 && (BIRD.y = 5, BIRD.vy = 0);
- if (BIRD.state === "play") {
-  let last = BIRD.pipes[BIRD.pipes.length - 1];
-  (!last || last.x < BIRD.w - 68) && BIRD.pipes.push({ x: BIRD.w + 4, top: 18 + Math.floor(Math.random() * (floor - BIRD.gap - 36)), passed: !1 });
-  for (let p of BIRD.pipes) {
-   p.x -= 1.15;
-   !p.passed && p.x + 22 < 30 && (p.passed = !0, BIRD.score++, On.coin());
-   36 > p.x && 26 < p.x + 22 && (BIRD.y - 4 < p.top || BIRD.y + 4 > p.top + BIRD.gap) && birdDie()
-  }
-  BIRD.pipes = BIRD.pipes.filter(p => p.x > -28)
- }
- BIRD.y >= floor - 5 && BIRD.state === "play" && birdDie()
+// заряд: расход в секунду зависит от того, что открыто
+setInterval(() => {
+ if (N.mode === "title" || MENU.open) return;
+ let p = PHS(),
+  was = p.batt,
+  drain = !PHONE.open ? .02 : PHONE.app === "tt" ? .35 : GAMES[PHONE.app] ? GAMES[PHONE.app].drain : .15;
+ p.batt = Math.max(0, Math.min(100, charging() ? p.batt + 1 : p.batt - drain / MODELS[p.model].cap));
+ if (!PHONE.open) return;
+ let el = phoneEl.querySelector(".phbatt");
+ el && (el.textContent = battText());
+ // сел или ожил — перерисовываем экран
+ (was > 0 && p.batt <= 0 || PHONE.dead && p.batt >= 3) ? (phLeave(), PHONE.app = "home", PHONE.sub = null, phDraw()) : PHONE.dead && (phView.innerHTML = deadScreen())
+}, 1e3);
+
+// ---------- товары в универсаме ----------
+function gadgetMenu() {
+ let p = PHS(),
+  row = (id, name, about, price, owned) => `<div class="it"><div><b>${name}</b><br><small>${about}</small></div>` + (owned ? "<button disabled>Есть</button>" : `<button data-gadget="${id}" ${at.money < price ? 'class="no"' : ""}>${price} Р</button>`) + "</div>";
+ return row("charger", "Зарядка для телефона", "Заряжает дома и в машине.", CHARGER_PRICE, p.charger) + MODELS.slice(1).map((m, i) => row(i + 1, "Телефон " + m.name, m.about, m.price, p.model >= i + 1)).join("")
 }
 
-function birdDie() {
- if (BIRD.state !== "play") return;
- BIRD.state = "over", BIRD.deadAt = performance.now(), On.pick(), BIRD.score > (PH.best || 0) && (PH.best = BIRD.score, phSave())
-}
+Dt("shopL").addEventListener("click", ev => {
+ let b = ev.target.closest("button[data-gadget]");
+ if (!b) return;
+ ev.stopImmediatePropagation();
+ let p = PHS(),
+  id = b.dataset.gadget,
+  price = id === "charger" ? CHARGER_PRICE : MODELS[id].price;
+ if (at.money < price) return void Ce("Не хватает денег", 2);
+ at.money -= price, id === "charger" ? p.charger = !0 : (p.model = +id, p.batt = 100), On.coin(), Ce(id === "charger" ? "Куплена зарядка" : "Новый телефон: " + MODELS[id].name, 2.5), cs(), e_(), mo()
+}, !0);
 
-function birdPaint(c) {
- let { w, h, ground } = BIRD,
-  floor = h - ground,
-  rect = (color, x, y, rw, rh) => (c.fillStyle = color, c.fillRect(Math.round(x), Math.round(y), rw, rh)),
-  text = (t, y, size = 10) => {
-   c.font = `${size}px "PixBody",monospace`, c.textAlign = "center", c.fillStyle = "#23333a", c.fillText(t, w / 2 + 1, y + 1, w - 10), c.fillStyle = "#fff", c.fillText(t, w / 2, y, w - 10)
-  },
-  scroll = BIRD.state === "over" ? 0 : BIRD.time;
- rect("#4ec0ca", 0, 0, w, h);
- // облака и кусты
- for (let i = 0; i < 4; i++) {
-  let x = (i * 44 - scroll * .2 % 44);
-  rect("#e9fcd9", x, floor - 30, 26, 10), rect("#e9fcd9", x + 6, floor - 37, 14, 8), rect("#7fd06a", x + 14, floor - 12, 30, 12), rect("#7fd06a", x + 20, floor - 17, 16, 6)
- }
- for (let p of BIRD.pipes) {
-  for (let [y, ph, lip] of [[0, p.top, p.top - 9], [p.top + BIRD.gap, floor - p.top - BIRD.gap, p.top + BIRD.gap]]) {
-   rect("#3b5a1d", p.x, y, 22, ph), rect("#73bf2e", p.x + 1, y, 20, ph), rect("#a7e65a", p.x + 3, y, 4, ph);
-   rect("#3b5a1d", p.x - 2, lip, 26, 9), rect("#73bf2e", p.x - 1, lip + 1, 24, 7), rect("#a7e65a", p.x + 1, lip + 1, 4, 7)
-  }
- }
- rect("#ded895", 0, floor, w, ground), rect("#5a8a2a", 0, floor, w, 6);
- for (let i = -1; i < 16; i++) rect("#9ce659", i * 9 - scroll * 1.15 % 9, floor + 1, 5, 4);
- // птица
- let y = BIRD.y - 6,
-  wing = BIRD.state !== "over" && BIRD.time % 16 < 8 ? 0 : 3;
- rect("#3a2a10", 25, y + 1, 13, 10), rect("#3a2a10", 27, y - 1, 9, 14), rect("#f8c520", 26, y + 2, 11, 8), rect("#f8c520", 28, y, 7, 12);
- rect("#fff", 33, y + 1, 4, 5), rect("#111", 35, y + 3, 2, 2), rect("#f06020", 35, y + 7, 7, 3), rect("#fff3b0", 25, y + 4 + wing, 7, 4);
- if (BIRD.state === "ready") text("FLAPPY BIRD", 48, 13), text("Жми, чтобы лететь", 132, 8), text("Рекорд: " + (PH.best || 0), 146, 8);
- else text(String(BIRD.score), 30, 20);
- BIRD.state === "over" && (rect("#3a2a10", 6, 66, 108, 62), rect("#ded895", 8, 68, 104, 58), text("Конец игры", 82, 9), text("Счёт: " + BIRD.score, 96, 9), text("Рекорд: " + (PH.best || 0), 108, 9), text("Нажми ещё раз", 121, 8))
-}
+// ---------- Play Маркет ----------
+IC.play = ICON("M5 3l15 9-15 9z");
+APPS.push(["play", "Play Маркет", "#1a8f6a"]);
 
-function birdDraw() {
- cancelAnimationFrame(BIRD.frame), birdReset();
- phView.innerHTML = bar("Flappy Bird") + `<canvas class="bird" width="${BIRD.w}" height="${BIRD.h}" style="flex:1;min-height:0;width:100%;object-fit:contain;image-rendering:pixelated;background:#4ec0ca;touch-action:none;cursor:pointer"></canvas>`;
- let cv = phView.querySelector("canvas.bird"),
+SCREENS.play = () => bar("Play Маркет") + `<div class="scroll"><div class="item"><b>Твой телефон: ${MODELS[PHS().model].name}</b><small>Телефоны мощнее продаются в универсаме.</small></div>${Object.entries(GAMES).map(([id, g]) => {
+ let have = PHS().apps.includes(id),
+  weak = PHS().model < g.level;
+ return `<div class="item" style="display:flex;gap:.7em;align-items:center"><div style="flex:1"><b>${g.name}</b><small>${g.about} ${g.size}${weak ? ". Нужен " + MODELS[g.level].name : ""}</small></div><button class="btn" data-a="${have ? "app" : "install"}" data-v="${id}" ${weak && !have ? 'disabled style="opacity:.35"' : ""}>${have ? "Играть" : weak ? "🔒" : "Скачать"}</button></div>`
+}).join("")}</div>`;
+
+phoneEl.addEventListener("click", e => {
+ let b = e.target.closest('button[data-a="install"]');
+ if (!b) return;
+ let id = b.dataset.v,
+  p = PHS(),
+  done = 0;
+ if (p.model < GAMES[id].level || b.disabled) return;
+ b.disabled = !0;
+ // тяжёлые игры качаются дольше
+ let step = () => {
+  done += 10, b.textContent = done + "%";
+  done < 100 ? PHONE.timers.push(setTimeout(step, 80 + GAMES[id].level * 120)) : (p.apps.includes(id) || p.apps.push(id), mo(), On.coin(), phDraw())
+ };
+ step()
+});
+
+// ---------- общий запуск игр ----------
+var RUN = { frame: 0, held: new Set, game: null };
+
+function gameKey(code) {
+ RUN.game?.key?.(code)
+}
+addEventListener("keyup", e => RUN.held.delete(e.code));
+
+function gameDraw(id) {
+ let g = GAMES[id];
+ cancelAnimationFrame(RUN.frame), RUN.held.clear(), RUN.game = g, g.reset();
+ phView.innerHTML = bar(g.name) + `<canvas class="game" width="${g.w}" height="${g.h}" style="flex:1;min-height:0;width:100%;object-fit:contain;image-rendering:pixelated;background:#000;touch-action:none;cursor:pointer"></canvas>` + (g.pad ? `<div class="gpad" style="display:flex;gap:4px;padding:4px;background:#000">${g.pad.map(([label, code]) => `<button data-k="${code}" style="flex:1;padding:.55em 0;background:#2b3038;color:#fff;border:0;border-radius:8px;touch-action:none">${label}</button>`).join("")}</div>` : "");
+ let cv = phView.querySelector("canvas.game"),
   c = cv.getContext("2d"),
   last = performance.now(),
   lag = 0;
- cv.addEventListener("pointerdown", e => (e.preventDefault(), birdFlap()));
+ cv.addEventListener("pointerdown", e => (e.preventDefault(), g.tap?.()));
+ phView.querySelectorAll("button[data-k]").forEach(b => {
+  let k = b.dataset.k;
+  b.addEventListener("pointerdown", e => (e.preventDefault(), RUN.held.add(k), g.key?.(k)));
+  ["pointerup", "pointerleave", "pointercancel"].forEach(t => b.addEventListener(t, () => RUN.held.delete(k)))
+ });
  let loop = now => {
   if (!cv.isConnected || !PHONE.open) return;
   // физика идёт 60 раз в секунду на любом мониторе; в меню паузы стоит
-  for (lag = MENU.open ? 0 : Math.min(lag + now - last, 100); lag >= 1000 / 60; lag -= 1000 / 60) birdStep();
-  last = now, birdPaint(c), BIRD.frame = requestAnimationFrame(loop)
+  for (lag = MENU.open ? 0 : Math.min(lag + now - last, 100); lag >= 1000 / 60; lag -= 1000 / 60) g.step();
+  last = now, g.paint(c), RUN.frame = requestAnimationFrame(loop)
  };
- birdPaint(c), BIRD.frame = requestAnimationFrame(loop)
+ g.paint(c), RUN.frame = requestAnimationFrame(loop)
+}
+
+var box = (c, color, x, y, w, h) => (c.fillStyle = color, c.fillRect(Math.round(x), Math.round(y), Math.ceil(w), Math.ceil(h)));
+
+function label(c, t, x, y, size = 10, max = c.canvas.width - 8) {
+ c.font = `${size}px "PixBody",monospace`, c.textAlign = "center", c.fillStyle = "#000a", c.fillText(t, x + 1, y + 1, max), c.fillStyle = "#fff", c.fillText(t, x, y, max)
+}
+
+function gameOver(c, score, best) {
+ let { width: w, height: h } = c.canvas;
+ box(c, "#000b", 6, h / 2 - 34, w - 12, 68), label(c, "Конец игры", w / 2, h / 2 - 17, 11), label(c, "Счёт: " + score, w / 2, h / 2 - 1, 10), label(c, "Рекорд: " + best, w / 2, h / 2 + 12, 10), label(c, "Нажми ещё раз", w / 2, h / 2 + 27, 9)
+}
+
+var record = id => (PH.best && typeof PH.best === "object" ? PH.best[id] : id === "bird" ? PH.best : 0) || 0;
+function saveRecord(id, score) {
+ if (score <= record(id)) return;
+ let old = record("bird");
+ typeof PH.best === "object" || (PH.best = { bird: old }), PH.best[id] = score, phSave()
+}
+
+var GAMES = {};
+
+// ---------- Flappy Bird ----------
+{
+ let w = 120,
+  h = 200,
+  floor = h - 22,
+  gap = 56,
+  S,
+  die = () => {
+   S.state === "play" && (S.state = "over", S.deadAt = performance.now(), On.pick(), saveRecord("bird", S.score))
+  },
+  flap = () => {
+   if (S.state === "over") return void (performance.now() - S.deadAt > 500 && GAMES.bird.reset());
+   S.state = "play", S.vy = -2.7, On.tick()
+  };
+ GAMES.bird = {
+  name: "Flappy Bird", about: "Лети между труб.", size: "2 МБ", color: "#4ec0ca", level: 0, drain: .25, w, h,
+  reset() { S = this.S = { state: "ready", y: 90, vy: 0, pipes: [], score: 0, time: 0, deadAt: 0 } },
+  tap: flap,
+  key: k => (k === "Space" || k === "ArrowUp") && flap(),
+  step() {
+   S.time++;
+   if (S.state === "ready") return void (S.y = 90 + Math.sin(S.time / 12) * 3);
+   S.vy = Math.min(S.vy + .16, 4), S.y = Math.min(S.y + S.vy, floor - 5), S.y < 5 && (S.y = 5, S.vy = 0);
+   if (S.state !== "play") return;
+   let last = S.pipes[S.pipes.length - 1];
+   (!last || last.x < w - 68) && S.pipes.push({ x: w + 4, top: 18 + Math.floor(Math.random() * (floor - gap - 36)) });
+   for (let p of S.pipes) {
+    p.x -= 1.15, !p.passed && p.x + 22 < 30 && (p.passed = !0, S.score++, On.coin());
+    36 > p.x && 26 < p.x + 22 && (S.y - 4 < p.top || S.y + 4 > p.top + gap) && die()
+   }
+   S.pipes = S.pipes.filter(p => p.x > -28), S.y >= floor - 5 && die()
+  },
+  paint(c) {
+   let scroll = S.state === "over" ? 0 : S.time;
+   box(c, "#4ec0ca", 0, 0, w, h);
+   for (let i = 0; i < 4; i++) {
+    let x = i * 44 - scroll * .2 % 44;
+    box(c, "#e9fcd9", x, floor - 30, 26, 10), box(c, "#e9fcd9", x + 6, floor - 37, 14, 8), box(c, "#7fd06a", x + 14, floor - 12, 30, 12)
+   }
+   for (let p of S.pipes)
+    for (let [y, ph, lip] of [[0, p.top, p.top - 9], [p.top + gap, floor - p.top - gap, p.top + gap]]) {
+     box(c, "#3b5a1d", p.x, y, 22, ph), box(c, "#73bf2e", p.x + 1, y, 20, ph), box(c, "#a7e65a", p.x + 3, y, 4, ph);
+     box(c, "#3b5a1d", p.x - 2, lip, 26, 9), box(c, "#73bf2e", p.x - 1, lip + 1, 24, 7)
+    }
+   box(c, "#ded895", 0, floor, w, 22), box(c, "#5a8a2a", 0, floor, w, 6);
+   for (let i = -1; i < 16; i++) box(c, "#9ce659", i * 9 - scroll * 1.15 % 9, floor + 1, 5, 4);
+   let y = S.y - 6,
+    wing = S.state !== "over" && S.time % 16 < 8 ? 0 : 3;
+   box(c, "#3a2a10", 25, y + 1, 13, 10), box(c, "#3a2a10", 27, y - 1, 9, 14), box(c, "#f8c520", 26, y + 2, 11, 8), box(c, "#f8c520", 28, y, 7, 12);
+   box(c, "#fff", 33, y + 1, 4, 5), box(c, "#111", 35, y + 3, 2, 2), box(c, "#f06020", 35, y + 7, 7, 3), box(c, "#fff3b0", 25, y + 4 + wing, 7, 4);
+   if (S.state === "ready") label(c, "FLAPPY BIRD", w / 2, 48, 13), label(c, "Жми, чтобы лететь", w / 2, 132, 9), label(c, "Рекорд: " + record("bird"), w / 2, 146, 9);
+   else label(c, String(S.score), w / 2, 30, 20);
+   S.state === "over" && gameOver(c, S.score, record("bird"))
+  }
+ }
+}
+
+// ---------- Змейка ----------
+{
+ let cols = 15,
+  rows = 20,
+  S,
+  DIRS = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0], KeyW: [0, -1], KeyS: [0, 1], KeyA: [-1, 0], KeyD: [1, 0] },
+  food = () => {
+   do S.food = [Math.floor(Math.random() * cols), Math.floor(Math.random() * rows)]; while (S.body.some(b => b[0] === S.food[0] && b[1] === S.food[1]))
+  };
+ GAMES.snake = {
+  name: "Змейка", about: "Ешь яблоки и расти.", size: "1 МБ", color: "#4a7a2a", level: 0, drain: .2, w: 120, h: 160,
+  pad: [["◀", "ArrowLeft"], ["▲", "ArrowUp"], ["▼", "ArrowDown"], ["▶", "ArrowRight"]],
+  reset() { S = this.S = { body: [[7, 10], [6, 10], [5, 10]], dir: [1, 0], next: [1, 0], t: 0, score: 0, over: !1 }, food() },
+  tap() { S.over && this.reset() },
+  key(k) {
+   if (S.over) return void this.reset();
+   let d = DIRS[k];
+   d && (d[0] !== -S.dir[0] || d[1] !== -S.dir[1]) && (S.next = d)
+  },
+  step() {
+   if (S.over || ++S.t < Math.max(6, 11 - S.score / 4)) return;
+   S.t = 0, S.dir = S.next;
+   let head = [S.body[0][0] + S.dir[0], S.body[0][1] + S.dir[1]];
+   if (head[0] < 0 || head[1] < 0 || head[0] >= cols || head[1] >= rows || S.body.slice(0, -1).some(b => b[0] === head[0] && b[1] === head[1])) return void (S.over = !0, On.pick(), saveRecord("snake", S.score));
+   S.body.unshift(head), head[0] === S.food[0] && head[1] === S.food[1] ? (S.score++, On.coin(), food()) : S.body.pop()
+  },
+  paint(c) {
+   box(c, "#9bbc0f", 0, 0, 120, 160);
+   S.body.forEach((b, i) => box(c, i ? "#306230" : "#0f380f", b[0] * 8 + 1, b[1] * 8 + 1, 6, 6));
+   box(c, "#a8201a", S.food[0] * 8 + 1, S.food[1] * 8 + 1, 6, 6), label(c, String(S.score), 60, 14, 12);
+   S.over && gameOver(c, S.score, record("snake"))
+  }
+ }
+}
+
+// ---------- Тетрис ----------
+{
+ let S,
+  SHAPES = [["1111", "#22c3e6"], ["11/11", "#f2cc0c"], ["010/111", "#a24bd0"], ["100/111", "#2f6fd0"], ["001/111", "#e8821e"], ["110/011", "#d8342c"], ["011/110", "#3fae49"]],
+  fits = (m, x, y) => m.every((r, j) => r.every((v, i) => !v || x + i >= 0 && x + i < 10 && y + j < 20 && !(y + j >= 0 && S.field[y + j][x + i]))),
+  spawn = () => {
+   let [shape, color] = SHAPES[Math.floor(Math.random() * 7)],
+    m = shape.split("/").map(r => [...r].map(Number));
+   S.piece = { m, color, x: 5 - Math.ceil(m[0].length / 2), y: 0 };
+   fits(m, S.piece.x, 0) || (S.over = !0, saveRecord("tetris", S.score))
+  },
+  move = (dx, dy) => fits(S.piece.m, S.piece.x + dx, S.piece.y + dy) && (S.piece.x += dx, S.piece.y += dy, !0),
+  lock = () => {
+   let p = S.piece;
+   p.m.forEach((r, j) => r.forEach((v, i) => v && p.y + j >= 0 && (S.field[p.y + j][p.x + i] = p.color)));
+   let rest = S.field.filter(r => r.some(v => !v)),
+    n = 20 - rest.length;
+   n && (S.score += [0, 100, 300, 500, 800][n], S.lines += n, On.coin());
+   S.field = [...Array.from({ length: n }, () => Array(10).fill(0)), ...rest], spawn()
+  },
+  rotate = () => {
+   let m = S.piece.m[0].map((_, i) => S.piece.m.map(r => r[i]).reverse());
+   for (let dx of [0, -1, 1, -2, 2])
+    if (fits(m, S.piece.x + dx, S.piece.y)) return void (S.piece.m = m, S.piece.x += dx)
+  };
+ GAMES.tetris = {
+  name: "Тетрис", about: "Собирай линии.", size: "18 МБ", color: "#7b3fa0", level: 1, drain: .3, w: 120, h: 182,
+  pad: [["◀", "ArrowLeft"], ["⟳", "ArrowUp"], ["▼", "ArrowDown"], ["▶", "ArrowRight"], ["⤓", "Space"]],
+  reset() { S = this.S = { field: Array.from({ length: 20 }, () => Array(10).fill(0)), score: 0, lines: 0, t: 0, over: !1 }, spawn() },
+  tap() { S.over ? this.reset() : rotate() },
+  key(k) {
+   if (S.over) return void this.reset();
+   if (k === "ArrowLeft" || k === "KeyA") move(-1, 0);
+   else if (k === "ArrowRight" || k === "KeyD") move(1, 0);
+   else if (k === "ArrowUp" || k === "KeyW") rotate();
+   else if (k === "ArrowDown" || k === "KeyS") move(0, 1) || lock();
+   else if (k === "Space") {
+    while (move(0, 1));
+    lock()
+   }
+  },
+  step() {
+   !S.over && ++S.t >= Math.max(8, 40 - S.lines * 2) && (S.t = 0, move(0, 1) || lock())
+  },
+  paint(c) {
+   box(c, "#12141c", 0, 0, 120, 182), box(c, "#000", 1, 1, 90, 180);
+   let cell = (x, y, color) => (box(c, color, 1 + x * 9, 1 + y * 9, 8, 8), box(c, "#fff5", 1 + x * 9, 1 + y * 9, 8, 2));
+   S.field.forEach((r, y) => r.forEach((v, x) => v && cell(x, y, v)));
+   S.over || S.piece.m.forEach((r, j) => r.forEach((v, i) => v && cell(S.piece.x + i, S.piece.y + j, S.piece.color)));
+   label(c, "Счёт", 105, 20, 8, 28), label(c, String(S.score), 105, 32, 9, 28), label(c, "Линии", 105, 54, 8, 28), label(c, String(S.lines), 105, 66, 9, 28);
+   S.over && gameOver(c, S.score, record("tetris"))
+  }
+ }
+}
+
+// ---------- 3D-гонки: дорога из полос с перспективой ----------
+{
+ let w = 160,
+  h = 200,
+  hz = 70,
+  S,
+  down = (...k) => k.some(c => RUN.held.has(c));
+ GAMES.racing = {
+  name: "3D Гонки", about: "Обгоняй на трассе.", size: "240 МБ", color: "#c0392b", level: 1, drain: .45, w, h,
+  pad: [["◀", "ArrowLeft"], ["Тормоз", "ArrowDown"], ["▶", "ArrowRight"]],
+  reset() { S = this.S = { x: 0, speed: 0, dist: 0, curve: 0, want: 0, cars: [], crash: 0, left: 3, over: !1 } },
+  tap() { S.over && this.reset() },
+  key(k) { S.over && this.reset() },
+  step() {
+   if (S.over) return;
+   let max = 1 + Math.min(1, S.dist / 3000);
+   S.speed += ((down("ArrowDown", "KeyS") ? .25 : S.crash > 0 ? .35 : max) - S.speed) * .03, S.dist += S.speed, S.crash--;
+   Math.random() < .008 && (S.want = (Math.random() - .5) * 2), S.curve += (S.want - S.curve) * .012;
+   S.x += ((down("ArrowRight", "KeyD") ? .028 : 0) - (down("ArrowLeft", "KeyA") ? .028 : 0)) - S.curve * S.speed * .009, S.x = Math.max(-1.5, Math.min(1.5, S.x));
+   Math.abs(S.x) > 1 && (S.speed *= .97);
+   (!S.cars.length || S.cars[S.cars.length - 1].z < 70) && Math.random() < .03 && S.cars.push({ z: 100, lane: [-.6, 0, .6][Math.floor(Math.random() * 3)], color: ["#2f6fd0", "#f2cc0c", "#3fae49", "#eee"][Math.floor(Math.random() * 4)] });
+   for (let car of S.cars) car.z -= S.speed * .85, !car.hit && car.z < 7 && car.z > 1 && Math.abs(car.lane - S.x) < .42 && (car.hit = !0, S.crash = 70, S.speed = .2, On.pick(), --S.left <= 0 && (S.over = !0, saveRecord("racing", Math.floor(S.dist / 10))));
+   S.cars = S.cars.filter(car => car.z > 0)
+  },
+  paint(c) {
+   box(c, "#7ec4ee", 0, 0, w, hz);
+   for (let i = 0; i < 7; i++) {
+    let x = ((i * 37 - S.curve * S.dist * .15) % 220 + 220) % 220 - 30;
+    box(c, "#5a7f9c", x, hz - 14, 40, 14), box(c, "#5a7f9c", x + 10, hz - 22, 18, 8)
+   }
+   // дорога построчно: чем ниже строка, тем ближе и шире
+   let centerAt = t => w / 2 + S.curve * (1 - t) * (1 - t) * 75 - S.x * t * 60;
+   for (let y = hz; y < h; y++) {
+    let t = (y - hz + 1) / (h - hz),
+     stripe = (Math.floor(9 / t + S.dist / 4) & 1),
+     cx = centerAt(t),
+     half = 6 + t * 72;
+    box(c, stripe ? "#3f8f3a" : "#357a31", 0, y, w, 1), box(c, stripe ? "#e8e8e8" : "#c0392b", cx - half * 1.13, y, half * 2.26, 1), box(c, stripe ? "#5d5d63" : "#56565c", cx - half, y, half * 2, 1);
+    stripe && [-1, 1].forEach(k => box(c, "#ddd", cx + k * half * .33, y, 1 + t * 2, 1))
+   }
+   let draw = (x, y, s, color) => {
+    box(c, "#111", x - s * .5, y - s * .18, s * .18, s * .18), box(c, "#111", x + s * .32, y - s * .18, s * .18, s * .18);
+    box(c, color, x - s * .46, y - s * .46, s * .92, s * .32), box(c, color, x - s * .3, y - s * .72, s * .6, s * .28), box(c, "#9fd0e8", x - s * .24, y - s * .67, s * .48, s * .19);
+    box(c, "#f22", x - s * .42, y - s * .36, s * .14, s * .08), box(c, "#f22", x + s * .28, y - s * .36, s * .14, s * .08)
+   };
+   for (let car of [...S.cars].sort((a, b) => b.z - a.z)) {
+    let t = 8 / (car.z + 3);
+    t <= 1.05 && draw(centerAt(t) + car.lane * t * 68, hz + t * (h - hz) - 2, 8 + t * 40, car.color)
+   }
+   S.crash > 0 && S.crash % 8 < 4 || draw(w / 2, h - 6, 52, "#8b1d4c");
+   label(c, Math.floor(S.dist / 10) + " м", 34, 14, 11), label(c, "♥".repeat(S.left), 80, 14, 12), label(c, Math.floor(S.speed * 90) + " км/ч", 126, 14, 10);
+   S.over && gameOver(c, Math.floor(S.dist / 10), record("racing"))
+  }
+ }
+}
+
+// ---------- 3D-лабиринт: бросаем луч на каждый столбец экрана ----------
+{
+ let w = 160,
+  h = 180,
+  n = 11,
+  S,
+  down = (...k) => k.some(c => RUN.held.has(c)),
+  build = floor => {
+   let grid = Array.from({ length: n }, () => Array(n).fill(1)),
+    stack = [[1, 1]];
+   grid[1][1] = 0;
+   while (stack.length) {
+    let [x, y] = stack[stack.length - 1],
+     next = [[2, 0], [-2, 0], [0, 2], [0, -2]].map(([dx, dy]) => [x + dx, y + dy, x + dx / 2, y + dy / 2]).filter(([a, b]) => a > 0 && b > 0 && a < n - 1 && b < n - 1 && grid[b][a]);
+    if (!next.length) { stack.pop(); continue }
+    let [a, b, mx, my] = next[Math.floor(Math.random() * next.length)];
+    grid[my][mx] = grid[b][a] = 0, stack.push([a, b])
+   }
+   // выход — зелёная дверь в дальнем углу
+   grid[n - 2][n - 1] = 2;
+   return { grid, x: 1.5, y: 1.5, a: grid[1][2] ? Math.PI / 2 : 0, floor, t: 0, won: 0 }
+  };
+ GAMES.maze = {
+  name: "3D Лабиринт", about: "Найди зелёную дверь.", size: "1,4 ГБ", color: "#34495e", level: 2, drain: .6, w, h,
+  pad: [["↺", "ArrowLeft"], ["▲", "ArrowUp"], ["▼", "ArrowDown"], ["↻", "ArrowRight"]],
+  reset() { S = this.S = build(1) },
+  step() {
+   S.t++;
+   if (S.won) return void (--S.won || (S = this.S = build(S.floor + 1)));
+   S.a += ((down("ArrowRight", "KeyD") ? 1 : 0) - (down("ArrowLeft", "KeyA") ? 1 : 0)) * .045;
+   let v = ((down("ArrowUp", "KeyW") ? 1 : 0) - (down("ArrowDown", "KeyS") ? 1 : 0)) * .032,
+    nx = S.x + Math.cos(S.a) * v,
+    ny = S.y + Math.sin(S.a) * v,
+    at_ = (x, y) => S.grid[Math.floor(y)]?.[Math.floor(x)] ?? 1;
+   if (at_(nx + Math.sign(nx - S.x) * .2, S.y) === 2 || at_(S.x, ny + Math.sign(ny - S.y) * .2) === 2) return void (S.won = 90, On.coin(), saveRecord("maze", S.floor));
+   at_(nx + Math.sign(nx - S.x) * .2, S.y) || (S.x = nx), at_(S.x, ny + Math.sign(ny - S.y) * .2) || (S.y = ny)
+  },
+  paint(c) {
+   box(c, "#1b1d2a", 0, 0, w, h / 2), box(c, "#3a3128", 0, h / 2, w, h / 2);
+   for (let i = 0; i < w; i += 2) {
+    let off = Math.atan((i - w / 2) / (w * .72)),
+     dx = Math.cos(S.a + off),
+     dy = Math.sin(S.a + off),
+     d = 0,
+     hit = 0;
+    while (!hit && d < 14) d += .02, hit = S.grid[Math.floor(S.y + dy * d)]?.[Math.floor(S.x + dx * d)] ?? 1;
+    let wall = Math.min(h, h * .8 / (d * Math.cos(off))),
+     px = S.x + dx * d,
+     py = S.y + dy * d,
+     side = Math.abs(px - Math.round(px)) < Math.abs(py - Math.round(py)),
+     u = (side ? py : px) % 1,
+     light = Math.max(.15, 1 - d / 8) * (side ? .75 : 1),
+     rgb = hit === 2 ? [60, 220, 90] : [170, 90, 70],
+     shade = k => `rgb(${rgb.map(v => Math.round(v * light * k))})`;
+    box(c, shade(u < .04 || u > .96 ? .55 : 1), i, h / 2 - wall / 2, 2, wall);
+    // швы кирпичей
+    for (let r = 1; r < 5; r++) box(c, shade(.55), i, h / 2 - wall / 2 + wall * r / 5, 2, 1)
+   }
+   // карта в углу
+   S.grid.forEach((r, y) => r.forEach((v, x) => box(c, v === 2 ? "#3c5" : v ? "#ccc8" : "#0008", 4 + x * 3, 4 + y * 3, 3, 3)));
+   box(c, "#f33", 3 + S.x * 3, 3 + S.y * 3, 3, 3), label(c, "Этаж " + S.floor, w - 28, 13, 10, 50);
+   S.won && label(c, "Выход найден!", w / 2, h / 2, 13)
+  }
+ }
+}
+
+for (let [id, g] of Object.entries(GAMES)) IC[id] = ICON(({
+ bird: "M4 12a7 7 0 0 1 7-7h2a6 6 0 0 1 5.7 4.2L23 11l-4 2.2A7 7 0 0 1 12 19h-1a7 7 0 0 1-7-7z",
+ snake: "M4 4h12v6H8v4h12v6H4v-6h0v-0h12v-2H4z",
+ tetris: "M3 8h6V3h6v5h6v6H3z",
+ racing: "M5 16l1-6 3-4h6l3 4 1 6v4h-3v-2H8v2H5z",
+ maze: "M3 3h18v18H3v-8h8v-2H3zm4 4v2h8v8H7v2h10V7z"
+})[id]);
+
+// значки на рабочем столе: системные приложения и скачанные игры
+function phApps() {
+ return [...APPS, ...PHS().apps.filter(id => GAMES[id]).map(id => [id, GAMES[id].name.replace("Flappy Bird", "Flappy"), GAMES[id].color])]
 }
 
 
@@ -11522,8 +11849,9 @@ a1();
 $p(18.3), ee.fog.density = .011, be.far = 420, setTimeout(() => Dt("title").classList.add("in"), 250);
 window.__game = {
  vAt,
- bird: () => BIRD,
- flap: () => birdFlap(),
+ games: () => GAMES,
+ phs: () => PHS(),
+ money: v => (at.money = v),
  market: () => MARKET,
  NPCS,
  car: it,
