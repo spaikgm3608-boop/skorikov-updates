@@ -11947,7 +11947,7 @@ function phApps() {
 }
 
 // ---------- реалистичная картинка: отражения, свечение, объёмный свет ----------
-var GFX = { env: null, cubeCam: null, face: 6, envAt: 0, rt: null, lamps: [], count: {} };
+var GFX = { env: null, cubeCam: null, face: 6, envAt: 0, rt: null, lamps: [], count: {}, skip: 0 };
 
 // ---- отражения: вокруг игрока снимается панорама, по грани за кадр ----
 var envRT = new ja(128),
@@ -12095,6 +12095,8 @@ function drawPass(material, target) {
 }
 
 function gfxRender() {
+ // за телефоном мир рисуется реже, чтобы игры в нём не тормозили
+ if (PHONE.open && ++GFX.skip % 4) return;
  if (!CFG.fancy) return void kc.render(ee, be);
  let rt = targets();
  updateReflections(performance.now()), updateLamps();
