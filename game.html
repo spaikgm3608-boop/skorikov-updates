@@ -4482,7 +4482,7 @@ void main() {
  Hp = Ur ? 1.25 : Math.min(window.devicePixelRatio || 1, 1.75),
  ss = Ur ? 1 : Hp;
 kc.setPixelRatio(1);
-Fp.ShaderChunk.project_vertex += "\n#ifndef NO_SNAP\n#ifndef SNAP_X\n#define SNAP_X 256.0\n#define SNAP_Y 192.0\n#endif\n gl_Position.xy = floor(gl_Position.xy / gl_Position.w * vec2(SNAP_X, SNAP_Y) + 0.5) / vec2(SNAP_X, SNAP_Y) * gl_Position.w;\n#endif\n";
+Fp.ShaderChunk.project_vertex += "\n#ifndef NO_SNAP\n#ifndef SNAP_X\n#define SNAP_X 256.0\n#define SNAP_Y 192.0\n#endif\n if (projectionMatrix[3][3] != 1.0) gl_Position.xy = floor(gl_Position.xy / gl_Position.w * vec2(SNAP_X, SNAP_Y) + 0.5) / vec2(SNAP_X, SNAP_Y) * gl_Position.w;\n#endif\n";
 Dt("game").appendChild(kc.domElement);
 var ee = new lr,
  Tx = 9675689;
@@ -4496,7 +4496,7 @@ ee.add(be);
 var CFG_KEY = "skorikov-settings";
 var DEFAULTS = {
  // графика
- fancy: !Ur, res: Ur ? 0 : 720, smooth: !Ur, texfilter: !Ur, snap: Ur ? "ps1" : "off", far: Ur ? 100 : 190, fog: 1, night: 1, lamps: 1,
+ fancy: !Ur, shadows: !Ur, res: Ur ? 0 : 720, smooth: !Ur, texfilter: !Ur, snap: Ur ? "ps1" : "off", far: Ur ? 100 : 190, fog: 1, night: 1, lamps: 1,
  fov: 70, bob: 1, sway: 1, bright: 1, contrast: 1, sat: 1, warm: 0, vignette: 1, scan: 0, grain: 0,
  fps: 0, showfps: !1, cross: !0, hud: !0, hudsize: 1,
  // звук
@@ -4575,16 +4575,16 @@ var Lc = new Tr(15134194, .9);
 Lc.position.set(30, 60, 20);
 ee.add(Lc);
 var yd = [
-  [0, 0x04070a, .045, 0x1a2a2e, 0x0a1012, .5, 0x556677, .1, 1],
-  [5, 0x070d12, .045, 0x1a2a2e, 0x0a1012, .5, 0x556677, .1, 1],
+  [0, 0x0b1528, .045, 0x1a2a2e, 0x0a1012, .5, 0x7090c8, .32, 1],
+  [5, 0x0f1d33, .045, 0x1a2a2e, 0x0a1012, .5, 0x7090c8, .32, 1],
   [6.2, 0x4a4a48, .042, 0x5a5a58, 0x2a2420, .6, 0x9a7a60, .3, .5],
-  [8, 0x5a6462, .032, 0x6a7a78, 0x2a2c28, .75, 0xb8b09a, .42, 0],
-  [12, 0x555d5b, .03, 0x68726f, 0x2a2c28, .85, 0xc0c0b0, .5, 0],
-  [17, 0x585a55, .032, 0x676d68, 0x2a2822, .75, 0xb89a78, .42, 0],
+  [8, 0x556476, .032, 0x6a7a78, 0x2a2c28, .75, 0xb8b09a, .42, 0],
+  [12, 0x566474, .03, 0x68726f, 0x2a2c28, .85, 0xc0c0b0, .5, 0],
+  [17, 0x525c6a, .032, 0x676d68, 0x2a2822, .75, 0xb89a78, .42, 0],
   [19.5, 0x3a2c2a, .044, 0x4a4040, 0x1c1614, .55, 0xa05a3a, .3, .3],
-  [21, 0x0c1216, .046, 0x2a3640, 0x0c1012, .45, 0x445566, .12, .8],
-  [22.5, 0x070b0e, .046, 0x1a2a2e, 0x0a1012, .5, 0x556677, .1, 1],
-  [24, 0x04070a, .045, 0x1a2a2e, 0x0a1012, .5, 0x556677, .1, 1]
+  [21, 0x14233c, .046, 0x2a3640, 0x0c1012, .45, 0x445566, .12, .8],
+  [22.5, 0x0f1b30, .046, 0x1a2a2e, 0x0a1012, .5, 0x7090c8, .32, 1],
+  [24, 0x0b1528, .045, 0x1a2a2e, 0x0a1012, .5, 0x7090c8, .32, 1]
  ],
  Pc = new bt,
  Zp = 0;
@@ -6105,6 +6105,18 @@ var PAINTERS = {
  }
 };
 
+// мягкая тень: тёмное пятно, которое растворяется к краям
+var shadowMat = new Fe({
+ map: canvasTex(64, (c, s) => {
+  c.filter = "blur(9px)", c.fillStyle = "rgba(0,0,0,.62)", c.beginPath(), c.roundRect(14, 14, s - 28, s - 28, 10), c.fill()
+ }),
+ transparent: !0,
+ depthWrite: !1,
+ polygonOffset: !0,
+ polygonOffsetFactor: -4,
+ polygonOffsetUnits: -4
+});
+
 // пара «цвет + рельеф» для материала
 function surface(kind) {
  if (TEXC[kind]) return TEXC[kind];
@@ -6114,7 +6126,7 @@ function surface(kind) {
 // Деревня Туманное: избы, четыре магазина с интерьером и жители.
 var VILANG = Math.atan2(pn.x, pn.y),
  vAt = (d, u) => new J(Si.x + Ae.x * d + pn.x * u, Si.y + Ae.y * d + pn.y * u);
-var VIL = { time: 0, smoke: [], animals: [], plots: [], lamps: [] };
+var VIL = { time: 0, smoke: [], animals: [], plots: [], lamps: [], windows: [] };
 var winMat = new Fe({ color: 3359829 }),
  glassMat = new Fe({ color: 11192020, transparent: !0, opacity: .16, depthWrite: !1, side: xn });
 
@@ -6243,6 +6255,9 @@ function izba(d, u, o) {
  P.box(1.3, .09, .35, wood, -w / 2 + .9, .48, fz + .45), [-.5, .5].forEach(k => P.box(.1, .45, .3, wood, -w / 2 + .9 + k, .23, fz + .45));
  for (let i = 0; i < 12; i++) P.cyl(.13, .13, .7, mat(10517066), w / 2 + .5 - .02 * (i % 2), .16 + Math.floor(i / 4) * .25, -1.2 + (i % 4) * .28, 7).rotation.z = Math.PI / 2;
  P.wall(w / 2 + .5, -1.3, w / 2 + .5, -.3, .3);
+ // тень под домом и место, куда падает свет из окон
+ P.put(new vt(new Nn(w + 2.2, dp + 2.2), shadowMat), 0, .03, 0).rotation.x = -Math.PI / 2;
+ VIL.windows.push(P.world(-.5, front + 1.3));
  bake(P.g);
  return P
 }
@@ -6291,6 +6306,8 @@ function shopShell(d, u, o) {
  let man = Wp(o.shirt, 3815994, o.hair, o.hat);
  man.position.set(0, 0, -2), P.g.add(man);
  P.counter = P.world(0, .1);
+ P.put(new vt(new Nn(9.4, 8.4), shadowMat), 0, .03, 0).rotation.x = -Math.PI / 2;
+ VIL.windows.push(P.world(-2.3, 4.3), P.world(2.3, 4.3));
  return P
 }
 
@@ -9216,7 +9233,7 @@ function carAnim(e) {
  let u = it.mesh.userData,
   k = 1 - Math.exp(-e * 4),
   dl = N.mode === "car" || N.mode === "enter" && N.tr && N.tr.t > .3 || N.mode === "exit" && N.tr && N.tr.t < 1.5;
- u.domeL.intensity += ((dl ? 11 : 0) - u.domeL.intensity) * Math.min(1, e * 8), u.hl.intensity += (((N.mode === "car" && !it.lightsOff || N.mode === "cut") ? 55 : 0) - u.hl.intensity) * Math.min(1, e * 6), u.domeM.material.color.setHex(dl ? 16774344 : 2236962), u.gs.rotation.x = -.08 * (it.g || 0), u.gs.rotation.z = (it.g || 0) % 2 ? .12 : -.12, u.hbl.rotation.x = it.hb ? -.55 : 0,
+ u.domeL.intensity += ((dl ? 11 : 0) - u.domeL.intensity) * Math.min(1, e * 8), u.hl.intensity += (((N.mode === "car" && !it.lightsOff || N.mode === "cut") ? 40 : 0) - u.hl.intensity) * Math.min(1, e * 6), u.domeM.material.color.setHex(dl ? 16774344 : 2236962), u.gs.rotation.x = -.08 * (it.g || 0), u.gs.rotation.z = (it.g || 0) % 2 ? .12 : -.12, u.hbl.rotation.x = it.hb ? -.55 : 0,
  (N.mode === "car") !== Pd.ic && (Pd.ic = N.mode === "car", document.body.classList.toggle("incar", Pd.ic)),
  it.hd = (it.hd || 0) + ((it.hdT || 0) - (it.hd || 0)) * k, it.tr = (it.tr || 0) + ((it.trT || 0) - (it.tr || 0)) * k, u.hood.rotation.x = -1.05 * it.hd, u.trunk.rotation.x = 1.85 * it.tr, u.speedo.rotation.z = -2.36 + Math.min(Math.abs(it.v) * 3.6 / 120, 1) * 4.71, u.tacho.rotation.z = -2.36 + (N.mode === "car" ? .14 + (it.gasV || 0) * .3 + Math.min(Math.abs(it.v) / 40, .4) : 0) * 4.71, u.pedals.forEach((g, i) => g.rotation.x += (-(i === 0 ? N.time - (it.shiftAt ?? -9) < .35 : i === 1 ? N.mode === "car" && held("back") : N.mode === "car" && it.gasV > .1) * .32 - g.rotation.x) * Math.min(1, e * 14)), u.fan.rotation.z += (.5 + Math.abs(it.v) * .6) * e
 }
@@ -10790,6 +10807,7 @@ var PAGES = {
   ["preset", "Качество", "preset"],
   ["Изображение"],
   ["fancy", "Реалистичные материалы и эффекты", "bool"],
+  ["shadows", "Мягкие тени (после перезапуска)", "bool"],
   ["res", "Разрешение", "list", [[144, "144p"], [0, "PS1 (как было)"], [224, "224p"], [360, "360p"], [480, "480p"], [720, "720p"], [1080, "1080p"], ["native", "Родное экрана"]]],
   ["smooth", "Сглаживание пикселей", "bool"],
   ["texfilter", "Сглаживание текстур", "bool"],
@@ -12030,7 +12048,7 @@ var coneMat = new ei({
  }),
  haloMat = new Ts({ map: glowTex, color: 16765066, transparent: !0, depthWrite: !1, blending: Ha, fog: !1 }),
  poolMat = new Fe({ map: glowTex, color: 16757575, transparent: !0, depthWrite: !1, blending: Ha }),
- nearLights = [0, 1, 2].map(() => {
+ nearLights = [0, 1].map(() => {
   let l = new es(16765066, 0, 15, 1.6);
   return ee.add(l), l
  }),
@@ -12040,6 +12058,7 @@ ee.add(sun);
 function setupLamps() {
  let cone = new Gn(2.3, 3, 28, 1, !0),
   pool = new Nn(5.4, 5.4);
+
  for (let p of VIL.lamps) {
   let beam = new vt(cone, coneMat),
    halo = new hr(haloMat),
@@ -12078,9 +12097,9 @@ var pass = (uniforms, body) => new ei({
  depthTest: !1,
  depthWrite: !1
 });
-var brightPass = pass({ tex: null }, "void main(){ vec3 c = texture2D(tex, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(0.55, 1.0, l), 1.0); }"),
+var brightPass = pass({ tex: null }, "void main(){ vec3 c = texture2D(tex, vUv).rgb; float l = max(c.r, max(c.g, c.b)); gl_FragColor = vec4(c * smoothstep(0.42, 1.0, l), 1.0); }"),
  blurPass = pass({ tex: null, step_: new J }, "uniform vec2 step_; void main(){ vec3 s = texture2D(tex, vUv).rgb * 0.227; for (int i = 1; i < 5; i++) { float w = i == 1 ? 0.1945 : i == 2 ? 0.1216 : i == 3 ? 0.054 : 0.016; s += (texture2D(tex, vUv + step_ * float(i)).rgb + texture2D(tex, vUv - step_ * float(i)).rgb) * w; } gl_FragColor = vec4(s, 1.0); }"),
- finalPass = pass({ tex: null, glow: null, sunUv: new J, rays: 0 }, "uniform sampler2D glow; uniform vec2 sunUv; uniform float rays; void main(){ vec3 c = texture2D(tex, vUv).rgb + texture2D(glow, vUv).rgb * 0.9; if (rays > 0.0) { vec2 d = (sunUv - vUv) / 32.0; vec2 p = vUv; float w = 1.0; vec3 r = vec3(0.0); for (int i = 0; i < 32; i++) { p += d; r += texture2D(glow, p).rgb * w; w *= 0.95; } c += r * rays; } gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}");
+ finalPass = pass({ tex: null, glow: null, sunUv: new J, rays: 0 }, "uniform sampler2D glow; uniform vec2 sunUv; uniform float rays; void main(){ vec3 c = texture2D(tex, vUv).rgb + texture2D(glow, vUv).rgb * 0.75; if (rays > 0.0) { vec2 d = (sunUv - vUv) / 32.0; vec2 p = vUv; float w = 1.0; vec3 r = vec3(0.0); for (int i = 0; i < 32; i++) { p += d; r += texture2D(glow, p).rgb * w; w *= 0.95; } c += r * rays; } gl_FragColor = vec4(c, 1.0);\n#include <colorspace_fragment>\n}");
 
 function targets() {
  let size = kc.getDrawingBufferSize(new J);
@@ -12095,6 +12114,7 @@ function drawPass(material, target) {
 }
 
 function gfxRender() {
+ updateNight();
  // за телефоном мир рисуется реже, чтобы игры в нём не тормозили
  if (PHONE.open && ++GFX.skip % 4) return;
  if (!CFG.fancy) return void kc.render(ee, be);
@@ -12137,7 +12157,7 @@ function scatterDetails() {
   tint = new bt,
   M = (color, extra = {}) => rn(Object.assign({ color, roughness: .85 }, extra));
  // count: сколько; parts: [геометрия, материал, высота центра]
- let spread = (name, count, parts, { road = 3.6, pad = .2, size = [.7, 1.4], colors, solid = 0, tilt = 0, tinted = -1 } = {}) => {
+ let spread = (name, count, parts, { road = 3.6, pad = .2, size = [.7, 1.4], colors, solid = 0, tilt = 0, tinted = -1, shadow = [1.1, 1.1] } = {}) => {
   let meshes = parts.map(([geo, mat]) => new mi(geo, mat, count)),
    n = 0;
   for (let i = 0; i < count; i++) {
@@ -12151,6 +12171,11 @@ function scatterDetails() {
    colors && meshes[tinted < 0 ? meshes.length - 1 : tinted].setColorAt(n, tint.setHex(colors[i % colors.length]));
    solid && addCol(p.x, p.y, solid * k), n++
   }
+  if (solid) {
+   let under = new mi(new Nn(1, 1).rotateX(-Math.PI / 2), shadowMat, n);
+   for (let i = 0; i < n; i++) meshes[0].getMatrixAt(i, dummy.matrix), dummy.matrix.decompose(dummy.position, dummy.quaternion, dummy.scale), dummy.position.y = .04, dummy.rotation.set(0, dummy.rotation.y, 0), dummy.scale.set(shadow[0] * dummy.scale.x, 1, shadow[1] * dummy.scale.x), dummy.updateMatrix(), under.setMatrixAt(i, dummy.matrix);
+   under.count = n, under.frustumCulled = !1, ee.add(under)
+  }
   meshes.forEach(m => (m.count = n, m.frustumCulled = !1, ee.add(m))), GFX.count[name] = n
  };
  let box = (w, h, d) => new Ci(w, h, d),
@@ -12163,12 +12188,12 @@ function scatterDetails() {
   leaves = M(3698222),
   iron = M(5921890, { roughness: .4, metalness: .6 });
  // то, обо что можно споткнуться, расставляется первым
- spread("берёзы", 170, [[cyl(.07, .13, 3.2), M(14211288), 1.6], [new gr(.75, 1), white, 3.1], [new gr(.55, 1), M(5012058), 3.75, .2], [new gr(.45, 1), M(6192230), 2.75, -.5]], { road: 5, pad: 1.4, size: [.8, 1.4], colors: [5012058, 6192230, 7311456, 8019002], solid: .2, tinted: 1 });
+ spread("берёзы", 170, [[cyl(.07, .13, 3.2), M(14211288), 1.6], [new gr(.75, 1), white, 3.1], [new gr(.55, 1), M(5012058), 3.75, .2], [new gr(.45, 1), M(6192230), 2.75, -.5]], { shadow: [2.4, 2.4], road: 5, pad: 1.4, size: [.8, 1.4], colors: [5012058, 6192230, 7311456, 8019002], solid: .2, tinted: 1 });
  spread("бочки", 80, [[cyl(.3, .3, .8, 12), wood, .4], [cyl(.32, .32, .08, 12), iron, .65]], { pad: .9, size: [.8, 1.1], solid: .34 });
  spread("ящики", 90, [[box(.6, .6, .6), M(10517066), .3], [box(.64, .08, .64), dark, .3]], { pad: .9, size: [.7, 1.2], solid: .4 });
  spread("пни", 90, [[cyl(.25, .32, .35, 9), dark, .17], [cyl(.24, .24, .02, 9), M(13216354), .355]], { pad: .7, solid: .25 });
  spread("урны", 45, [[cyl(.22, .17, .6, 10), iron, .3], [cyl(.24, .24, .06, 10), dark, .62]], { road: 3.2, pad: .6, size: [.9, 1.1], solid: .24 });
- spread("скамейки", 50, [[box(1.5, .09, .4), wood, .48], [box(1.5, .35, .07), wood, .82, 0], [box(.1, .48, .35), dark, .24, -.6], [box(.1, .48, .35), dark, .24, .6]], { pad: 1.2, size: [.95, 1.05], solid: .55 });
+ spread("скамейки", 50, [[box(1.5, .09, .4), wood, .48], [box(1.5, .35, .07), wood, .82, 0], [box(.1, .48, .35), dark, .24, -.6], [box(.1, .48, .35), dark, .24, .6]], { pad: 1.2, size: [.95, 1.05], solid: .55, shadow: [2.3, 1.1] });
  spread("скворечники", 45, [[cyl(.05, .07, 2.6), dark, 1.3], [box(.34, .4, .3), M(12096372), 2.75], [new Gn(.3, .22, 4), M(8994357), 3.06]], { pad: .7, size: [.9, 1.2], solid: .1 });
  spread("кусты", 420, [[new gr(.45, 0), white, .25]], { road: 4, pad: .6, size: [.5, 1.4], colors: [3304482, 3895852, 4880950, 5076260] });
  spread("камни", 900, [[rock, white, .03]], { road: 2.6, size: [.05, .16], colors: [8421504, 9342606, 7105644], tilt: 2 });
@@ -12207,6 +12232,111 @@ if (CFG.fancy) setupLamps(), setupMaterials();
 pauseEl.addEventListener("click", ev => {
  ev.target.closest('[data-k="fancy"]') && (MENU.note = "Материалы сменятся после перезапуска игры.", drawMenu())
 });
+
+// ---------- фары, свет из окон, небо и тени ----------
+
+// мягкий луч: ярче у фары, гаснет к концу и по краям конуса
+var beamMat = new ei({
+ defines: { NO_SNAP: "" },
+ uniforms: { power: { value: 0 }, tint: { value: new bt(16773320) } },
+ vertexShader: "varying vec3 vN; varying vec3 vV; varying vec2 vU; void main(){ vec4 mv = modelViewMatrix * vec4(position, 1.0); vN = normalMatrix * normal; vV = -mv.xyz; vU = uv; gl_Position = projectionMatrix * mv; }",
+ fragmentShader: "uniform float power; uniform vec3 tint; varying vec3 vN; varying vec3 vV; varying vec2 vU; void main(){ float edge = pow(abs(dot(normalize(vN), normalize(vV))), 2.5); float fade = pow(vU.y, 1.6) * smoothstep(0.0, 0.12, vU.y); float near = smoothstep(0.5, 4.0, length(vV)); gl_FragColor = vec4(tint, power * edge * fade * near); }",
+ transparent: !0,
+ depthWrite: !1,
+ blending: Ha,
+ side: xn
+});
+var carLamps = [],
+ spot2;
+{
+ let u = it.mesh.userData,
+  beam = u.cone,
+  geo = new Gn(1.7, 11, 32, 1, !0),
+  second = new vt(geo, beamMat);
+ // игра по-прежнему управляет яркостью через opacity
+ beamMat.opacity = .1;
+ beamMat.onBeforeRender = () => beamMat.uniforms.power.value = Math.min(.15, Math.max(.08, beamMat.opacity)) * on(u.hl.intensity / 40, 0, 1) * 1.6;
+ beam.geometry = geo, beam.material = beamMat, beam.position.set(-.72, 1, 8.1), second.position.set(1.44, 0, 0), beam.add(second);
+ // два настоящих прожектора с мягким краем
+ u.hl.penumbra = .9, u.hl.angle = .52, u.hl.distance = 55, u.hl.position.set(-.72, 1.1, 2.65);
+ spot2 = u.hl.clone(), spot2.position.x = .72, spot2.target = u.hl.target, it.mesh.add(spot2);
+ for (let x of [-.72, .72]) {
+  let halo = new hr(new Ts({ map: glowTex, color: 16773320, transparent: !0, depthWrite: !1, blending: Ha }));
+  halo.position.set(x, 1.02, 2.66), it.mesh.add(halo), carLamps.push(halo)
+ }
+}
+
+// ---- тёплый свет из окон: пятна на земле у всех домов и лампы у ближайших ----
+var warmMat = new Fe({ map: glowTex, color: 16747069, transparent: !0, depthWrite: !1, blending: Ha, polygonOffset: !0, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }),
+ windowLights = [0, 1, 2].map(() => {
+  let l = new es(16752470, 0, 7.5, 1.5);
+  return ee.add(l), l
+ });
+VIL.windows.push(new J(-2.5, re.z1 + 1.1), new J(2.5, re.z1 + 1.1), new J(re.x0 - 1.1, 0), new J(re.x1 + 1.1, 0));
+{
+ let geo = new Nn(4.6, 3.4);
+ for (let p of VIL.windows) {
+  let q = new vt(geo, warmMat);
+  q.rotation.x = -Math.PI / 2, q.position.set(p.x, .07, p.y), ee.add(q), VIL.plots.push(q)
+ }
+}
+
+// ---- небо: тёмный зенит, туманный горизонт ----
+var skyMat = new ei({
+  defines: { NO_SNAP: "" },
+  uniforms: { horizon: { value: new bt }, zenith: { value: new bt } },
+  vertexShader: "varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }",
+  fragmentShader: "uniform vec3 horizon; uniform vec3 zenith; varying vec3 vD; void main(){ float h = clamp(normalize(vD).y, 0.0, 1.0); gl_FragColor = vec4(mix(horizon, zenith, smoothstep(0.02, 0.6, h)), 1.0);\n#include <colorspace_fragment>\n}",
+  side: 1,
+  depthWrite: !1
+ }),
+ sky = new vt(new Le(1, 24, 16), skyMat),
+ deepBlue = new bt(528424),
+ lightDir = new R;
+sky.renderOrder = -1, sky.frustumCulled = !1, ee.add(sky);
+
+// ---- тени: мягкие от солнца/луны и контактные под предметами ----
+var sunTarget = new ge;
+ee.add(sunTarget), Lc.target = sunTarget;
+if (CFG.fancy && CFG.shadows) {
+ kc.shadowMap.enabled = !0, kc.shadowMap.type = 2;
+ Lc.castShadow = !0, Lc.shadow.mapSize.set(1536, 1536), Lc.shadow.bias = -6e-4, Lc.shadow.normalBias = .04, Lc.shadow.radius = 4;
+ Object.assign(Lc.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, near: 1, far: 120 }), Lc.shadow.camera.updateProjectionMatrix();
+ ee.traverse(o => {
+  o.isMesh && !o.isInstancedMesh && o.material.isMeshStandardMaterial && !o.material.transparent && (o.receiveShadow = !0, o.castShadow = o.geometry.type !== "PlaneGeometry")
+ })
+}
+var blob = (parent, w, h, x, y, z) => {
+ let q = new vt(new Nn(w, h), shadowMat);
+ return q.rotation.x = -Math.PI / 2, q.position.set(x, y, z), parent.add(q), q
+};
+blob(it.mesh, 3.4, 6.4, 0, .075, 0);
+blob(ee, re.x1 - re.x0 + 3, re.z1 - re.z0 + 3, 0, .025, 0);
+for (let n of NPCS) blob(n.m, 1.1, 1.1, 0, .07, 0);
+
+function updateNight() {
+ let night = on(Zp * 1.15, 0, 1);
+ // небо вокруг камеры, чуть ближе дальней границы
+ sky.position.copy(be.position), sky.scale.setScalar(be.far * .93);
+ skyMat.uniforms.horizon.value.copy(ee.fog.color), skyMat.uniforms.zenith.value.copy(ee.fog.color).multiplyScalar(.3).lerp(deepBlue, .45);
+ // фары
+ let power = on(it.mesh.userData.hl.intensity / 40, 0, 1);
+ spot2.intensity = it.mesh.userData.hl.intensity;
+ for (let halo of carLamps) halo.material.opacity = power * (.45 + .4 * night), halo.scale.setScalar(.7 + 1.3 * night);
+ // окна
+ let lit = on((Zp - .15) * 1.4, 0, 1);
+ warmMat.opacity = .42 * lit;
+ winMat.reflectivity = .22 * (1 - lit);
+ let near = VIL.windows.map(p => [Math.hypot(p.x - N.px, p.y - N.pz), p]).sort((a, b) => a[0] - b[0]);
+ windowLights.forEach((l, i) => {
+  let w = near[i];
+  w && w[0] < 30 ? (l.position.set(w[1].x, 1.5, w[1].y), l.intensity = 7 * lit * on((30 - w[0]) / 8, 0, 1)) : l.intensity = 0
+ });
+ // тени считаются только вокруг игрока
+ let a = on((N.hour - 6) / 16, 0, 1) * Math.PI;
+ lightDir.set(Math.cos(a) * 60, Math.max(22, Math.sin(a) * 60), 20).normalize();
+ sunTarget.position.set(be.position.x, 0, be.position.z), Lc.position.copy(sunTarget.position).addScaledVector(lightDir, 55)
+}
 
 
 N.mode = "title";
