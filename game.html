@@ -12080,8 +12080,7 @@ function updateLamps() {
   g && g[0] < 45 ? (l.position.set(g[1].position.x, 2.9, g[1].position.z), l.intensity = 22 * night * on((45 - g[0]) / 12, 0, 1)) : l.intensity = 0
  });
  // солнце днём и луна ночью там же, откуда идёт свет
- let dir = Lc.position.clone().normalize();
- sun.position.copy(be.position).addScaledVector(dir, be.far * .8), sun.scale.setScalar(be.far * (Zp > .6 ? .06 : .16)), sun.material.opacity = Zp > .6 ? .9 : .75, sun.material.color.setHex(Zp > .6 ? 12571109 : 16770494)
+ sun.position.copy(be.position).addScaledVector(lightDir, be.far * .8), sun.scale.setScalar(be.far * (Zp > .6 ? .06 : .16)), sun.material.opacity = Zp > .6 ? .9 : .75, sun.material.color.setHex(Zp > .6 ? 12571109 : 16770494)
 }
 
 // ---- постобработка: свечение ярких мест и лучи от солнца ----
